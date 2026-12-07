@@ -1,0 +1,20 @@
+# Documentación de AcousticBeamforming
+
+| Documento | Contenido |
+|---|---|
+| [`fisica.md`](fisica.md) | Propagación, métodos de diseño (con la derivación del PM robusto) y métricas |
+| [`auditoria.md`](auditoria.md) | Problemas del código original y resultados con fuentes reales |
+| [`arquitectura.md`](arquitectura.md) | Estructura, calidad y plan |
+| [`datos.md`](datos.md) | Procedencia de bancos, salidas de Octave y resultados |
+| [`integracion.md`](integracion.md) | Contrato `.npz` con AcousticSourceModeling (idéntico en ambos repositorios) |
+| [`referencias.md`](referencias.md) | Bibliografía con estado de verificación (idéntico en ambos repositorios) |
+
+## Matriz de trazabilidad
+
+| Afirmación | Código | Prueba | Resultado |
+|---|---|---|---|
+| H coincide con el original (< 10⁻¹³); la solución `pinv` no es reproducible entre implementaciones | `propagation.legacy_green`, `solvers.pressure_matching_pinv` | `tests/test_legacy_golden.py` | `tests/golden/` |
+| Fórmula del error esperado bajo variabilidad de las ganancias | `solvers.expected_error` | `test_expected_error_formula_matches_monte_carlo` | — |
+| El PM robusto minimiza el error esperado | `solvers.pressure_matching_robust` | `test_robust_solution_is_minimum_of_expected_error` | — |
+| El robusto iguala al Tikhonov oráculo | `experiments/variabilidad_ts.py` | `tests/test_docs_consistency.py` | `results/robustez_oraculo.json` |
+| Tabla de contraste a 1 kHz | `experiments/variabilidad_ts.py` | `tests/test_docs_consistency.py` | `results/variabilidad_ts.json` |

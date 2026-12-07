@@ -32,4 +32,4 @@ Main results with 16 simulated Dayton PC68-4 drivers (details in [`docs/auditori
 
 All results are simulations under stated assumptions; there are no array measurements yet.
 
-Documentation (in Spanish): [`docs/fisica.md`](docs/fisica.md) (equations and derivation), [`docs/auditoria.md`](docs/auditoria.md), [`docs/integracion.md`](docs/integracion.md).
+Documentation (in Spanish; index and traceability matrix in [`docs/README.md`](docs/README.md)): [`docs/fisica.md`](docs/fisica.md) (equations and derivation), [`docs/auditoria.md`](docs/auditoria.md), [`docs/arquitectura.md`](docs/arquitectura.md), [`docs/datos.md`](docs/datos.md), [`docs/integracion.md`](docs/integracion.md), [`docs/referencias.md`](docs/referencias.md).
