@@ -27,7 +27,7 @@ Las decisiones son las mismas que en AcousticSourceModeling (`docs/arquitectura.
   - lector del contrato;
   - regeneración exacta de los resultados.
 - **CI**: GitHub Actions con Python 3.10, 3.12 y 3.13.
-- **Determinismo**: los bancos llevan semilla y los resultados se regeneran bit a bit.
+- **Determinismo**: los bancos llevan semilla. Con las mismas versiones de NumPy/SciPy los resultados se regeneran bit a bit; entre versiones, la prueba admite rtol = max(1e-6, 10·κ(H)·ε). Así, la solución sin regularizar a 125–250 Hz (κ ≈ 1e14–1e15) no tiene cifras reproducibles (hallazgo A2).
 
 ## Plan
 
