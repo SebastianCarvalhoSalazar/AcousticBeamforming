@@ -1,0 +1,44 @@
+# Física y métodos
+
+Convención e^{jωt}; fasores RMS; unidades SI. Las fuentes se describen por su velocidad volumétrica q [m³/s] y la presión en los receptores es p = H q, con H en Pa·s/m³.
+
+## 1. Propagación
+
+| Modelo | H_ri | Validez | Referencia |
+|---|---|---|---|
+| Monopolo en campo libre | jωρ0 e^{−jkr}/(4πr) | fuente pequeña frente a λ | Kinsler et al. (2000) |
+| Pistón en pantalla infinita | jωρ0 e^{−jkr} D(θ)/(2πr), D = 2J1(ka sinθ)/(ka sinθ) | campo lejano de cada pistón: r ≫ a y r ≫ ka²/2; receptores delante de la pantalla | Beranek & Mellow (2012), ec. 13.101–13.102 |
+
+Con ka → 0 el pistón en pantalla vale el doble que el monopolo libre, porque radia en un semiespacio (`tests/test_propagation_metrics.py`). Para el PC68-4 (a = 26 mm) ka vale 0,24 a 500 Hz y 1,9 a 4 kHz: la directividad individual no es despreciable en la parte alta.
+
+**Supuesto no verificado experimentalmente:** se desprecia el acoplamiento mutuo de radiación entre altavoces. Cada uno se carga solo con su propia impedancia de radiación.
+
+## 2. Diseño de las fuentes
+
+Objetivo del código original: p_t = 1 Pa en los receptores de la zona brillante y 0 en la oscura.
+
+- **Pressure matching (PM).** Minimiza ‖Hq − p_t‖². Sin regularizar, q = H⁺p_t (`pinv`).
+- **Tikhonov.** Minimiza ‖Hq − p_t‖² + λ‖q‖², con q = (HᴴH + λI)⁻¹Hᴴp_t y λ = β·σ_max(H)².
+- **PM robusto.** Con fuentes reales, la fuente i entrega g_i·q_i en lugar de q_i. Si las ganancias g_i son independientes, de media μ y varianza s² = E|g_i − μ|²:
+
+  E‖H diag(g) q − p_t‖² = ‖μHq − p_t‖² + Σ_i s²|q_i|²‖h_i‖²
+
+  Esto se deduce desarrollando el cuadrado. Los términos cruzados con E[g_i − μ] = 0 se anulan, y E[(g_i − μ)(g_j − μ)*] = s²δ_ij. Igualando a cero el gradiente respecto de q* de esa expresión más λ‖q‖²:
+
+  q = (|μ|² HᴴH + s² diag(‖h_i‖²) + λI)⁻¹ μ* Hᴴ p_t
+
+  La regularización resultante no se ajusta a mano: su peso es la dispersión de las fuentes. Las pruebas verifican la fórmula del error esperado contra 40 000 realizaciones (2 %) y la optimalidad local de la solución.
+- **Control de contraste acústico (ACC).** Choi y Kim (2002) maximizan qᴴR_B q / qᴴ(R_D + β'I)q, con R_Z = H_ZᴴH_Z/N_Z y β' = β·tr(R_D)/N. La solución es el autovector generalizado de mayor autovalor. Se escala para dar la presión cuadrática media del objetivo en la zona brillante. No controla la fase ni la forma del campo dentro de la zona brillante.
+
+## 3. Métricas
+
+- **Contraste**: AC = 10·log10[(‖p_B‖²/N_B)/(‖p_D‖²/N_D)].
+- **Error de reproducción**: ε = ‖p − p_t‖²/‖p_t‖², sobre todos los receptores o solo en la zona brillante.
+- **Esfuerzo**: E = 10·log10(‖q‖²/q_ref²), donde q_ref es la velocidad volumétrica que necesita la fuente central sola para dar la misma presión cuadrática media en la zona brillante.
+
+## Referencias
+
+- L. Beranek y T. Mellow, *Acoustics: Sound Fields and Transducers*, Academic Press, 2012.
+- J.-W. Choi y Y.-H. Kim, "Generation of an acoustically bright zone with an illuminated region using multiple sources", *J. Acoust. Soc. Am.*, 111(4), 1695–1700, 2002. https://doi.org/10.1121/1.1456926
+- F. Olivieri, F. Fazi, P. Nelson y S. Fontana, "Comparison of Strategies for Accurate Reproduction of a Target Signal with Compact Arrays of Loudspeakers for the Generation of Zones of Private Sound and Silence", *J. Audio Eng. Soc.*, 2016 (AES E-Library 18527). Es el artículo en el que se basa el código original. Propone PM ponderado (WPMM) y con restricción lineal (LCPMM), que aún no están implementados.
+- L. Kinsler et al., *Fundamentals of Acoustics*, 4.ª ed., Wiley, 2000.
