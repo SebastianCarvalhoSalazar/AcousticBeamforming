@@ -33,7 +33,7 @@ Contraste acústico [dB] a 1 kHz, con fuentes nominales → mediana con fuentes 
 
 Conclusiones, todas condicionadas a los σ supuestos y al modelo sin acoplamiento mutuo:
 
-1. **El `pinv` del original no sirve con fuentes reales por debajo de ~1,6 kHz.** Con solo 2 % de σ_Bl, el contraste cae de 21,8 a −1,6 dB y el error de reproducción crece en muchos órdenes de magnitud (de 0,09 a 2·10⁵ a 1 kHz). La causa es el condicionamiento: cond(H) es 4,6·10¹⁵ a 125 Hz y 1,3·10⁵ a 1 kHz. A 2 kHz (cond = 2,4) `pinv` y Tikhonov coinciden.
+1. **El `pinv` del original no sirve con fuentes reales por debajo de ~1,6 kHz.** Con la menor dispersión simulada (σ_Bl = 2 %; dispersión de la ganancia ≈ 6 %, dominada por Mms), el contraste cae de 21,8 a −1,6 dB y el error de reproducción crece en muchos órdenes de magnitud (de 0,09 a 2·10⁵ a 1 kHz). La causa es el condicionamiento: cond(H) es 4,6·10¹⁵ a 125 Hz y 1,3·10⁵ a 1 kHz. A 2 kHz (cond = 2,4) `pinv` y Tikhonov coinciden.
 2. **El diseño robusto iguala al mejor Tikhonov posible sin ajustar β.** Lo comparé con un "oráculo": el Tikhonov cuyo β se eligió minimizando el error sobre el propio conjunto de evaluación. El robusto, que no ve ese conjunto, iguala o mejora su error medio en las 12 combinaciones de σ y frecuencia (`results/robustez_oraculo.json`). A 1 kHz y σ_Bl = 30,6 %: oráculo 0,259 (β = 0,032), robusto 0,258, Tikhonov β = 10⁻³ 0,398.
 3. **Sobreestimar σ cuesta poco; subestimarlo, bastante.** A 1 kHz:
    - Con σ real de 2 %, diseñar suponiendo 30,6 % sube el error de 0,181 a 0,205 (+13 %).

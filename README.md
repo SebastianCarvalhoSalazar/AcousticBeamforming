@@ -1,33 +1,35 @@
 # AcousticBeamforming
 
-Algoritmo de beamforming basado en el artículo: "Comparison of Strategies for Accurate Reproduction of a Target Signal with Compact Arrays of Loudspeakers for the Generation of Zones of Private Sound and Silence" (F. Olivieri, F. Fazi, P. Nelson y S. Fontana, *J. Audio Eng. Soc.*, 2016).
+Beamforming algorithm based on the paper "Comparison of Strategies for Accurate Reproduction of a Target Signal with Compact Arrays of Loudspeakers for the Generation of Zones of Private Sound and Silence" (F. Olivieri, F. Fazi, P. Nelson and S. Fontana, *J. Audio Eng. Soc.*, 2016).
 
 <img src="https://raw.githubusercontent.com/SebastianCarvalhoSalazar/AcousticBeamforming/master/Assets/Example.jpg" width="50%"></img>
 
-## Código MATLAB original
+## Original MATLAB code
 
-Está en [`legacy/`](legacy/README.md) (etiqueta `v0-legacy`), con los problemas conocidos.
+The original script is archived in [`legacy/`](legacy/README.md) (tag `v0-legacy`), together with its known issues.
 
-## Paquete Python
+## Python package
 
-`src/acoustic_beamforming/` contiene:
+`src/acoustic_beamforming/` contains:
 
-- **Geometría**: la misma del código original.
-- **Propagación**: monopolo y pistón en pantalla, con la escala jωρ0 correcta.
-- **Métodos de diseño**: pressure matching con `pinv`, Tikhonov, **robusto frente a la variabilidad de las fuentes**, y control de contraste acústico.
-- **Métricas**: contraste, error de reproducción y esfuerzo.
+- **Geometry**: the same layout as the original script.
+- **Propagation**: free-field monopole and baffled piston, with the correct jωρ0 pressure scale.
+- **Source design methods**: pressure matching (`pinv`, Tikhonov, and a robust design against source variability) and acoustic contrast control.
+- **Metrics**: acoustic contrast, reproduction error and array effort.
 
-Las fuentes reales vienen de AcousticSourceModeling, a través del contrato descrito en [`docs/integracion.md`](docs/integracion.md).
+Real loudspeaker sources come from AcousticSourceModeling through the file contract in [`docs/integracion.md`](docs/integracion.md).
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -q
-python experiments/variabilidad_ts.py     # → results/
+python experiments/variabilidad_ts.py     # writes results/
 ```
 
-Resultados principales con 16 Dayton PC68-4 simulados ([`docs/auditoria.md`](docs/auditoria.md)):
+Main results with 16 simulated Dayton PC68-4 drivers (details in [`docs/auditoria.md`](docs/auditoria.md), in Spanish):
 
-- **`pinv` sin regularizar.** Pierde todo el contraste por debajo de ~1,6 kHz con apenas 2 % de dispersión de Bl.
-- **Diseño robusto.** Es una regularización cuyo peso es la varianza de las ganancias de las fuentes. Iguala al mejor Tikhonov elegido a posteriori sin ajustar ningún parámetro. Con σ_Bl = 30,6 % y 1 kHz mantiene 15,5 dB de contraste mediano, frente a 13,9 dB de Tikhonov con β fijo.
+- **Unregularized `pinv` (the original method)**: it loses all acoustic contrast below about 1.6 kHz, even with the smallest simulated driver spread (σ_Bl = 2 %, source-gain spread ≈ 6 %).
+- **Robust pressure matching**: a regularization weighted by the variance of the source gains. It matches the best a-posteriori-tuned Tikhonov without tuning any parameter. At σ_Bl = 30.6 % and 1 kHz it keeps a median contrast of 15.5 dB, against 13.9 dB for Tikhonov with a fixed β.
 
-Documentación: [`docs/fisica.md`](docs/fisica.md) (ecuaciones y derivación), [`docs/auditoria.md`](docs/auditoria.md), [`docs/integracion.md`](docs/integracion.md).
+All results are simulations under stated assumptions; there are no array measurements yet.
+
+Documentation (in Spanish): [`docs/fisica.md`](docs/fisica.md) (equations and derivation), [`docs/auditoria.md`](docs/auditoria.md), [`docs/integracion.md`](docs/integracion.md).
