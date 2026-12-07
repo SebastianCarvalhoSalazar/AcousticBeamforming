@@ -21,6 +21,8 @@ Cada referencia lleva un estado:
 | S. Carvalho Salazar y F. Carvajal Sánchez, tesis de pregrado, 2020, doi:10.13140/RG.2.2.25151.74407 | Modelo original | Presentación final y LaTeX inicial revisados; el PDF completo no (no se guarda en el repositorio) |
 | Datasheet Peerless TA6FD00-04 (Tymphany) | Parámetros nominales de la tesis | Valores transcritos en el código de 2020 y en `docs/datos.md` |
 | Mediciones REW del Dayton PC68-4 (2020) | Validación y ajuste | Archivos en `legacy/validacion_ver10_2020/`. Montaje del tubo: datos del autor (dic. 2026) |
+| Datos del tubo de 1,03 m (`source_data.mat`, `measured_data.mat`, 2019) | Validación del tubo y de la radiación (plan 4d) | Datos del curso, sin documentación del método ni del montaje (bloqueos B7 y B8) |
+| H. Levine y J. Schwinger, "On the radiation of sound from an unflanged circular pipe", *Phys. Rev.* 73, 1948 | Corrección de extremo δ = 0,6133 del tubo sin pestaña (`UnflangedLowKa`) | **Sin verificar**: ni el texto ni los metadatos (volumen, páginas) se pudieron consultar desde este entorno, y el valor de δ no se contrastó con el artículo. No se implementó la solución exacta |
 
 Se revisaron y **no se usan**:
 
