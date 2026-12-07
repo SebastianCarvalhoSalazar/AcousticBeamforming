@@ -89,3 +89,60 @@ def test_audit_numbers_match_results():
                  _es(mm["pc68_sigma_bl_306"]["1000.0"]["diseño_pc68_sigma_bl_020"], 3)]
     missing = [e for e in expected if e not in text]
     assert not missing, f"auditoria.md no cita estos valores de results/: {missing}"
+
+
+def _close_design(a, b, rtol, path):
+    if isinstance(b, dict):
+        assert isinstance(a, dict) and a.keys() == b.keys(), path
+        for k in b:
+            _close_design(a[k], b[k], rtol, f"{path}/{k}")
+    elif isinstance(b, list):
+        assert isinstance(a, list) and len(a) == len(b), path
+        for i, (u, v) in enumerate(zip(a, b)):
+            _close_design(u, v, rtol[i] if isinstance(rtol, list) else rtol, f"{path}[{i}]")
+    elif isinstance(b, float):
+        assert math.isclose(a, b, rel_tol=rtol, abs_tol=1e-12), f"{path}: {a!r} != {b!r} (rtol={rtol:.1e})"
+    else:
+        assert a == b, path
+
+
+def test_design_example_regenerates(tmp_path):
+    """results/diseno_pc68 se regenera con la CLI. Misma tolerancia que arriba: rtol 1e-6 en los
+    métodos regularizados; 10·κ(H)·ε en la comparación con pinv y en κ(H)."""
+    from acoustic_beamforming.design import main
+
+    main([str(ROOT / "examples" / "diseno_pc68.json"), "-o", str(tmp_path), "--no-plot"])
+    new = json.loads((tmp_path / "diseno.json").read_text(encoding="utf-8"))
+    ref = json.loads((ROOT / "results" / "diseno_pc68" / "diseno.json").read_text(encoding="utf-8"))
+    loose = [max(RTOL, 10 * e["cond_H"] * EPS) for e in ref["performance"]]
+    for k in ref:
+        if k == "performance":
+            for i, (n, r) in enumerate(zip(new[k], ref[k])):
+                _close_design({x: y for x, y in n.items() if x != "cond_H"},
+                              {x: y for x, y in r.items() if x != "cond_H"}, RTOL, f"performance[{i}]")
+                assert math.isclose(n["cond_H"], r["cond_H"], rel_tol=loose[i]), f"cond_H[{i}]"
+        elif k == "comparison":
+            assert new[k].keys() == ref[k].keys()
+            for m in ref[k]:
+                _close_design(new[k][m], ref[k][m], loose if m == "pinv" else RTOL, f"comparison/{m}")
+        else:
+            _close_design(new[k], ref[k], RTOL, k)
+
+
+def test_design_audit_numbers_match_results():
+    text = (ROOT / "docs" / "auditoria.md").read_text().replace("**", "")
+    d = json.loads((ROOT / "results" / "diseno_pc68" / "diseno.json").read_text(encoding="utf-8"))
+    expected = []
+    for e in d["performance"]:
+        if e["f_Hz"] in (125.0, 250.0, 1000.0, 2000.0):
+            a, t = e["actual"]["AC_dB"], e["at_target"]
+            expected.append(f"| {e['f_Hz']:g} | {_es(a['p50'])} [{_es(a['p5'])}; {_es(a['p95'])}] | "
+                            f"{_es(e['actual']['bright_rms_pa']['p50'], 2)} | +{_es(t['gain_dB'])} | "
+                            f"{_es(t['voltage_max_rms'])} | {_es(1000 * t['excursion_p95_max_unit_m'], 3)} |")
+    i = d["f_Hz"].index(1000.0)
+    expected += [f"Tikhonov β = 10⁻³ logra {_es(d['comparison']['tikhonov'][i]['actual']['bright_rms_pa']['p50'], 2)} Pa",
+                 f"{_es(d['comparison']['pinv'][i]['actual']['bright_rms_pa']['p50'], 0)} Pa",
+                 f"{_es(1000 * d['performance'][0]['at_target']['excursion_p95_max_unit_m'])} mm",
+                 f"{d['n_evaluation']} arreglos de evaluación"]
+    missing = [x for x in expected if x not in text]
+    assert not missing, f"auditoria.md no cita estos valores de results/diseno_pc68: {missing}"

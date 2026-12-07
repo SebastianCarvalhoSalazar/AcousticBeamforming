@@ -13,15 +13,38 @@ Los repositorios son independientes: ninguno importa código del otro. AcousticS
 | `U_nominal` | [n_f] complejo | m³/s RMS | Ídem, altavoz con parámetros nominales |
 | `radius` | escalar | m | Radio equivalente del pistón, sqrt(Sd/π) |
 | `vg` | escalar | V RMS | Tensión de excitación |
-| `metadata` | cadena JSON | — | `format_version`, modelo, parámetros nominales, bobina, aire, `sigma_rel`, `seed`, `rejected_fraction`, `assumptions`, `notes` |
+| `metadata` | cadena JSON | — | `format_version`, modelo, parámetros nominales, bobina, aire, `sigma_rel`, `seed`, `rejected_fraction`, `assumptions`, `notes` y, si el banco viene de `bank_builder`, `provenance` (origen de Bl, de los σ y archivo de impedancia) |
 
 AcousticBeamforming usa la ganancia g = U/U_nominal. Un filtro diseñado para fuentes nominales, que pide la velocidad volumétrica q, produce g·q con la fuente real.
 
 ## Productor y consumidor
 
-- **Productor**: `acoustic_source_modeling.simulation.source_bank.generate_source_bank`; script `experiments/banco_fuentes.py` (AcousticSourceModeling).
-- **Consumidor**: `acoustic_beamforming.sources.load_source_bank`, que rechaza otras versiones y dimensiones incoherentes.
+- **Productor**: `acoustic_source_modeling.simulation.source_bank.generate_source_bank`. Desde una configuración: `simulation.bank_builder` (CLI). Los bancos publicados salen de `experiments/banco_fuentes.py` con `experiments/configs/banco_pc68.json` (AcousticSourceModeling).
+- **Consumidor**: `acoustic_beamforming.sources.load_source_bank`, que rechaza otras versiones y dimensiones incoherentes. La herramienta de diseño `acoustic_beamforming.design` lo usa.
 - **Archivos actuales**: `AcousticBeamforming/data/source_banks/pc68_sigma_bl_{020,050,100,306}.npz`. Cada uno tiene 120 arreglos de 16 PC68-4 y 16 tercios de octava de 125 Hz a 4 kHz, y se regeneran con el script anterior.
+
+## Cadena de diseño de arreglos
+
+```bash
+# 1. AcousticSourceModeling: medición de impedancia + configuración → banco
+python -m acoustic_source_modeling.simulation.bank_builder mi_altavoz.json -o banco.npz
+# 2. AcousticBeamforming: banco + geometría y objetivo → filtros y desempeño esperado
+python -m acoustic_beamforming.design mi_arreglo.json -o salida/
+```
+
+1. **Generador.** Ajusta Re, Mms, Cms, Rms y la bobina a la impedancia medida al aire libre, con Bl fijo, porque no es identificable con la impedancia sola. Luego sortea los parámetros por Monte Carlo. La configuración debe declarar de dónde salen Bl (`bl_provenance`) y los σ (`sigma_provenance`).
+2. **Herramienta de diseño.**
+   - Estima μ y s² de la ganancia con los primeros `n_estimation` arreglos y diseña con ellos.
+   - Evalúa con los arreglos restantes.
+   - Entrega:
+     - `filtros.csv`: tensión compleja por altavoz y frecuencia, V = q·vg/U_nominal;
+     - `diseno.json`: contraste, nivel logrado, ganancia para el objetivo, tensión y excursión x = √2|g·q|/(ω·Sd), con percentiles, advertencias y los supuestos del banco;
+     - `diseno.png`.
+   - Requisitos de su configuración:
+     - la separación entre altavoces debe ser al menos 2·radius;
+     - los receptores deben estar delante de la pantalla.
+   - Ejemplo: AcousticBeamforming, `examples/diseno_pc68.json`.
+3. **Identidad que une los dos pasos.** Sin tubo, la velocidad volumétrica del banco es U = Sd·u_diafragma. Se prueba en AcousticSourceModeling (`tests/test_bank_builder.py`).
 
 ## Supuestos que viajan con el banco
 
@@ -30,3 +53,4 @@ AcousticBeamforming usa la ganancia g = U/U_nominal. Un filtro diseñado para fu
 - Bobina LR2 sin variación entre unidades.
 - Aire a 20 °C.
 - σ de la tesis sin verificar, salvo σ_Bl, que se barre.
+- Modelo lineal: la excursión que informa la herramienta de diseño solo es válida si es pequeña frente a Xmax, que el banco no contiene.

@@ -36,6 +36,18 @@ Objetivo del código original: p_t = 1 Pa en los receptores de la zona brillante
 - **Error de reproducción**: ε = ‖p − p_t‖²/‖p_t‖², sobre todos los receptores o solo en la zona brillante.
 - **Esfuerzo**: E = 10·log10(‖q‖²/q_ref²), donde q_ref es la velocidad volumétrica que necesita la fuente central sola para dar la misma presión cuadrática media en la zona brillante.
 
+## 4. Herramienta de diseño (`design.py`)
+
+- **Ganancias de las fuentes.** El banco da U_n(f) para n arreglos simulados y U_nom(f) para el altavoz nominal, ambos con la tensión vg. La ganancia es g = U/U_nom. Los arreglos 0 a n_est − 1 estiman μ y s² (solo para el PM robusto) y los demás evalúan el diseño.
+- **Filtro de tensión.** El diseño pide la velocidad volumétrica q_i. Con el altavoz nominal y el modelo lineal, la tensión que la produce es V_i = q_i·vg/U_nom. Con una unidad real, esa misma tensión da g_i·q_i.
+- **Excursión pico.** x_i = √2·|g_i q_i|/(ω·Sd), con Sd = π·a². Se usa U = Sd·u_diafragma, válido en pantalla infinita y sin tubo. Se informa el percentil 95, sobre los arreglos de evaluación, de la mayor excursión del arreglo.
+- **Nivel y ganancia para el objetivo.** El nivel logrado es la presión RMS en la zona brillante, sqrt(‖p_B‖²/N_B). Como p es lineal en q, multiplicar los filtros por k = p_objetivo/mediana(nivel) lleva la mediana al objetivo sin cambiar el contraste. La tensión y la excursión se multiplican por k, y los límites se verifican contra esos valores.
+- **Advertencias.**
+  - Separación menor que 2a: es un error, porque los altavoces no caben.
+  - Receptores a menos de 10·max(a, ka²/2) de una fuente: el modelo de campo lejano del pistón no aplica.
+  - Frecuencias por encima de c/(2d): aliasing espacial. En un arreglo lineal con separación d, el campo se submuestrea si d > λ/2 (criterio de Nyquist espacial).
+  - Tensión o excursión por encima de los límites dados.
+
 ## Referencias
 
 - L. Beranek y T. Mellow, *Acoustics: Sound Fields and Transducers*, Academic Press, 2012.

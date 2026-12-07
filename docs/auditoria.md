@@ -42,8 +42,46 @@ Conclusiones, todas condicionadas a los σ supuestos y al modelo sin acoplamient
 4. **ACC logra el mayor contraste nominal, pero es el más sensible a la variabilidad.** A 250 Hz y σ_Bl = 30,6 % cae de 8,8 a 1,5 dB. Su error de reproducción es alto por construcción, porque no controla la fase en la zona brillante.
 5. **Arriba de c/(2d) = 1,93 kHz hay aliasing espacial.** El contraste cae a 10–11 dB en 3,15–4 kHz para todos los métodos. Es un límite de la geometría, no de los algoritmos.
 
+## 2b. Herramienta de diseño: filtros y desempeño esperado (`acoustic_beamforming.design`)
+
+La herramienta toma un banco de fuentes y una configuración (geometría, zona brillante, objetivo, método) y entrega:
+
+- los filtros como tensión compleja por altavoz y frecuencia (`filtros.csv`);
+- el desempeño en arreglos simulados que no se usaron para diseñar;
+- la tensión y la excursión que exigen esos filtros;
+- advertencias físicas.
+
+Las fórmulas están en `fisica.md` §4.
+
+**Verificación.**
+
+- Con la geometría y el banco del §2, reproduce el experimento `variabilidad_ts.py`: los percentiles coinciden con diferencias de 10⁻³ dB o menos, por redondeo (`tests/test_design.py`).
+- La excursión coincide con la de AcousticSourceModeling (`Response.excursion_peak`, alimentado con la tensión de cada filtro), con una diferencia relativa máxima de 6·10⁻¹⁶. Fue una comprobación puntual entre los dos repositorios. La identidad U = Sd·u_diafragma en la que se apoya se prueba en AcousticSourceModeling (`tests/test_bank_builder.py`).
+
+**Ejemplo** (`examples/diseno_pc68.json` → `results/diseno_pc68/`):
+
+- 16 PC68-4 separados 8,9 cm, σ_Bl = 30,6 %, PM robusto.
+- Objetivo: 1 Pa RMS en la zona brillante, a 3 m.
+- Los percentiles se calculan sobre 80 arreglos de evaluación.
+
+| f [Hz] | Contraste, mediana [p5; p95] [dB] | Nivel logrado, mediana [Pa] | Ganancia para el objetivo [dB] | Tensión máx. para el objetivo [V RMS] | Excursión p95 para el objetivo [mm] |
+|---|---|---|---|---|---|
+| 125 | 5,3 [4,8; 5,7] | 0,22 | +13,3 | 28,7 | 15,576 |
+| 250 | 7,6 [6,8; 7,8] | 0,33 | +9,7 | 9,1 | 1,469 |
+| 1000 | 15,5 [14,7; 16,2] | 0,75 | +2,5 | 3,0 | 0,041 |
+| 2000 | 18,9 [15,9; 21,6] | 0,84 | +1,5 | 4,6 | 0,015 |
+
+Hallazgos que el experimento del §2 no mostraba:
+
+1. **El diseño regularizado no alcanza el nivel pedido.** A 1 kHz el PM robusto logra una mediana de 0,75 Pa, y Tikhonov β = 10⁻³ logra 0,83 Pa. A 125 Hz el robusto se queda en 0,22 Pa. El objetivo 1/0 penaliza la presión en la zona oscura y la regularización limita el esfuerzo, así que el mínimo queda por debajo del nivel pedido. Como el modelo es lineal, escalar los filtros recupera el nivel sin cambiar el contraste. Por eso la herramienta informa esa ganancia y lo que cuesta en tensión y excursión.
+2. **A baja frecuencia, el límite de este arreglo es la excursión, no el algoritmo.** Para 1 Pa a 125 Hz, la excursión pico del percentil 95 sería de 15,6 mm. El modelo de Thiele–Small supone una excursión pequeña frente a Xmax. El Xmax del PC68-4 no está en los datos del proyecto, así que la herramienta no puede decidir si ese diseño es realizable. Lo informa y lo verifica cuando se le da el límite (`limits.xmax_m`).
+3. **Con fuentes reales, `pinv` es además inestable en nivel.** A 1 kHz la mediana del nivel en la zona brillante es de 737 Pa, frente a 1 Pa pedido.
+
+Todo esto son simulaciones con σ sin verificar (B2 de AcousticSourceModeling) y sin acoplamiento mutuo.
+
 ## 3. Limitaciones y supuestos
 
 - Los σ de la tesis (incluido σ_Bl = 30,6 %) no están verificados contra Laurin y Reichard (2008); ver AcousticSourceModeling, `docs/auditoria.md`, bloqueo B2. Por eso los resultados se dan como barrido de σ_Bl.
 - Sin acoplamiento mutuo de radiación entre altavoces; pistón rígido; bobina sin variación entre unidades.
 - Todos los resultados son simulaciones. No hay mediciones del arreglo.
+- La herramienta de diseño entrega filtros en tercios de octava (las frecuencias del banco). Para un filtro FIR implementable hace falta un banco en una malla densa de frecuencias y un diseño del filtro en el tiempo, que no están implementados.

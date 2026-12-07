@@ -12,6 +12,9 @@ license = { file = "LICENSE" }
 authors = [{ name = "Sebastian Carvalho Salazar" }]
 dependencies = ["numpy>=1.26", "scipy>=1.11"]
 
+[project.scripts]
+abf-design = "acoustic_beamforming.design:cli"
+
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8"]
 dev = ["pytest>=8", "matplotlib>=3.8"]
