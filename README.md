@@ -54,6 +54,7 @@ python -m pytest -q
 python experiments/variabilidad_ts.py     # writes results/
 python experiments/sigma_bl_desajuste.py  # cost of assuming the wrong Bl spread
 python experiments/altavoces_v4.py        # same design with other drivers (PC83-4, PS95-8)
+python experiments/figuras_b2_v4.py       # figures of the two studies above, drawn from their JSON
 abf-design examples/diseno_pc68.json -o results/diseno_pc68   # array design example
 abf-design examples/diseno_pc68_xmax.json -o results/diseno_pc68_xmax   # same, with Xmax enforced
 abf-fir examples/fir_pc68.json -o results/fir_pc68   # FIR filters (CSV coefficients, report, figure)
@@ -66,6 +67,14 @@ python experiments/eq_rampa.py           # equalization ramp width study
 **Contrast and reproduction error versus driver spread.** Sixteen simulated Dayton PC68-4 drivers; solid line: median over 80 simulated arrays, band: 5th–95th percentiles, dashed: nominal sources. Written by `experiments/variabilidad_ts.py`.
 
 <img src="results/variabilidad_ts.png" width="100%" alt="Acoustic contrast and reproduction error for four design methods and four driver spreads">
+
+**Cost of assuming the wrong Bl spread.** Robust design computed with one assumed σ_Bl and evaluated on arrays with another; worst case over the true spreads of the sweep (2, 5, 10 and 30.6 %). The thesis spreads are not verified (AcousticSourceModeling, blocker B2). Drawn by `experiments/figuras_b2_v4.py` from `results/sigma_bl_desajuste.json`.
+
+<img src="results/sigma_bl_desajuste.png" width="100%" alt="Worst-case increase of reproduction error and worst-case contrast change for four assumed Bl spreads">
+
+**Same array with other drivers.** Robust design with the datasheet Xmax of each driver, 100 mm spacing; the dotted line is the PC68-4 at the project spacing of 89 mm. Same assumed spreads and seed for every bank. Drawn by `experiments/figuras_b2_v4.py` from `results/altavoces_v4.json`.
+
+<img src="results/altavoces_v4.png" width="100%" alt="Contrast, maximum level before Xmax and drive voltage for four driver banks">
 
 **Array design example** (`abf-design examples/diseno_pc68.json`): contrast of three methods with real (simulated) sources, the drive voltage per driver and the cone excursion needed to reach 1 Pa in the bright zone. Grey: above c/(2d), where spatial aliasing is possible.
 

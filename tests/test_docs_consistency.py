@@ -300,3 +300,17 @@ def test_v4_drivers_regenerate_and_match_audit(tmp_path):
         assert f"{_es(lv, 3)} Pa (+{_es(20 * math.log10(lv / base), 2)} dB)" in text, n
     acs = [d[n]["contrast_1k_dB"] for n in names]
     assert max(acs) - min(acs) <= 0.02
+
+
+def test_figures_b2_v4_draw_from_results(tmp_path):
+    """Las figuras de B2 y V4 se dibujan desde los JSON publicados y están citadas en los documentos."""
+    spec = importlib.util.spec_from_file_location("figuras_b2_v4", ROOT / "experiments" / "figuras_b2_v4.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    paths = mod.main(tmp_path)
+    assert [p.name for p in paths] == ["sigma_bl_desajuste.png", "altavoces_v4.png"]
+    for p in paths:
+        assert p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n" and p.stat().st_size > 10_000
+        assert (ROOT / "results" / p.name).exists(), p.name
+        for doc in ("README.md", "docs/auditoria.md"):
+            assert f"results/{p.name}" in (ROOT / doc).read_text(encoding="utf-8"), (doc, p.name)
