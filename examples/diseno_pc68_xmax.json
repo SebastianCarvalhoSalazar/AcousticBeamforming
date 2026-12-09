@@ -1,5 +1,5 @@
 {
-  "note": "Xmax = 1 mm es HIPOTÉTICO: el Xmax del PC68-4 no está verificado en fuentes oficiales del proyecto. 1 mm es el del Peerless TA6FD00-04 (datasheet, ver AcousticSourceModeling docs/datos.md), un altavoz de la misma clase. Cambiarlo por el valor verificado cuando esté disponible.",
+  "note": "Xmax = 2,0 mm: valor nominal del fabricante en la ficha técnica del Dayton Audio PC68-4 (https://www.parts-express.com/pedocs/specs/295-150--dayton-audio-pc68-4-specifications.pdf, consultada el 2026-12-09); coherente con Vd = Sd·Xmax = 4,2 cm³ de la misma ficha (excursión de pico en un sentido). No se midió en las unidades del proyecto.",
   "bank": "../data/source_banks/pc68_sigma_bl_306.npz",
   "geometry": {
     "sources": {"linear": {"n": 16, "spacing": 0.089}},
@@ -11,6 +11,6 @@
   "beta": 0.0,
   "n_estimation": 40,
   "compare": [],
-  "limits": {"voltage_rms": null, "xmax_m": 0.001},
+  "limits": {"voltage_rms": null, "xmax_m": 0.002},
   "enforce_limits": true
 }

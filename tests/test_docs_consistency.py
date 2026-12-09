@@ -149,13 +149,13 @@ def test_design_audit_numbers_match_results():
 
 
 def test_design_xmax_example_regenerates(tmp_path):
-    """results/diseno_pc68_xmax (Xmax hipotético de 1 mm, límites impuestos) se regenera con la CLI."""
+    """results/diseno_pc68_xmax (Xmax = 2,0 mm de la ficha técnica, límites impuestos) se regenera con la CLI."""
     from acoustic_beamforming.design import main
 
     main([str(ROOT / "examples" / "diseno_pc68_xmax.json"), "-o", str(tmp_path), "--no-plot"])
     new = json.loads((tmp_path / "diseno.json").read_text(encoding="utf-8"))
     ref = json.loads((ROOT / "results" / "diseno_pc68_xmax" / "diseno.json").read_text(encoding="utf-8"))
-    assert "HIPOTÉTICO" in ref["note"]
+    assert "ficha técnica" in ref["note"] and ref["limits"]["xmax_m"] == 0.002
     loose = [max(RTOL, 10 * e["cond_H"] * EPS) for e in ref["performance"]]
     for i, (n, r) in enumerate(zip(new["performance"], ref["performance"])):
         _close_design({x: y for x, y in n.items() if x != "cond_H"},
@@ -177,6 +177,11 @@ def test_xmax_audit_numbers_match_results():
                             f"{_es(b['bright_rms_pa']['p50'], 3)} | {_es(e['actual']['AC_dB']['p50'])} | "
                             f"{_es(b['AC_dB']['p50'])} | {_es(e['actual']['err_all']['p50'], 3)} | "
                             f"{_es(b['err_all']['p50'], 3)} | {_es(1000 * e['excursion_peak_m']['p95_max_unit'], 2)} |")
-    assert len(expected) == 3
+    assert len(expected) == 1  # con Xmax = 2,0 mm la cota solo actúa a 125 Hz
+    u = json.loads((ROOT / "results" / "diseno_pc68" / "diseno.json").read_text(encoding="utf-8"))["performance"][0]
+    expected += [f"excursión p95 es de {_es(1000 * u['excursion_peak_m']['p95_max_unit'], 2)} mm",
+                 f"{_es(d['performance'][0]['actual']['bright_rms_pa']['p50'], 3)} frente a "
+                 f"{_es(u['actual']['bright_rms_pa']['p50'], 3)} Pa",
+                 f"{_es(u['at_target']['excursion_p95_max_unit_m'] / d['limits']['xmax_m'])} veces Xmax"]
     missing = [e for e in expected if e not in text]
     assert not missing, f"auditoria.md no cita estos valores de results/diseno_pc68_xmax: {missing}"

@@ -40,7 +40,7 @@ Las decisiones son las mismas que en AcousticSourceModeling (`docs/arquitectura.
 | 3 | Tikhonov, PM robusto, ACC | ✅ | Fórmula del error esperado verificada (2 %); ACC con contraste máximo | — |
 | 4 | Variabilidad TS con fuentes PC68-4 | ✅ (simulación) | Diseño robusto igual o mejor que el Tikhonov oráculo en 12/12 casos | σ sin verificar (B2) |
 | 4b | Herramienta de diseño (`design.py`, `abf-design`) | ✅ (simulación) | Reproduce el experimento de variabilidad (≤ 10⁻³ dB); excursión igual a la de AcousticSourceModeling | Filtros solo en las frecuencias del banco; Xmax no documentado |
-| 4c | Xmax y tensión como restricciones (`enforce_limits`, `pressure_matching_robust_bounded`) | ✅ (simulación) | Óptimo igual al de SLSQP y condiciones KKT; mejora escalar el filtro (auditoría §2c) | Xmax del PC68-4 no verificado: el ejemplo usa 1 mm hipotético |
+| 4c | Xmax y tensión como restricciones (`enforce_limits`, `pressure_matching_robust_bounded`) | ✅ (simulación) | Óptimo igual al de SLSQP y condiciones KKT; mejora escalar el filtro (auditoría §2c) | Xmax del PC68-4 (2,0 mm) es el nominal de la ficha técnica, no medido en las unidades del proyecto |
 | 5 | WPMM y LCPMM (Olivieri et al., 2016) | Pendiente | Reproducir las tendencias del artículo | Texto completo no revisado |
 | 6 | Acoplamiento mutuo entre altavoces | Pendiente | Impedancia mutua de pistones en pantalla, con referencia verificada | Fuente por verificar |
 | 7 | Validación con un arreglo medido | Bloqueado | Requiere mediciones | No hay datos |
