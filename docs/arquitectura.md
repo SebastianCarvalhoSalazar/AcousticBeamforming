@@ -1,0 +1,45 @@
+# Arquitectura y plan de trabajo
+
+## Estructura
+
+```
+geometry      arreglo lineal, receptores en semicírculo, zonas brillante y oscura
+propagation   H (monopolo libre, pistón en pantalla, Green legacy)
+solvers       pinv, Tikhonov, PM robusto, ACC
+metrics       contraste, error de reproducción, esfuerzo
+sources       lector del banco de fuentes (.npz v1) y estadística de las ganancias
+design        herramienta de diseño: configuración → filtros de tensión, desempeño esperado, advertencias (CLI)
+experiments/  scripts reproducibles → results/ (fuera del paquete)
+```
+
+Las decisiones son las mismas que en AcousticSourceModeling (`docs/arquitectura.md`, §1):
+
+- **Capas con dependencias en un solo sentido.** No se usa arquitectura hexagonal, porque no hay infraestructura que aislar.
+- **Funciones puras sobre arreglos de NumPy.**
+- **Independencia entre repositorios.** Este paquete no importa AcousticSourceModeling: solo lee el archivo definido en [`integracion.md`](integracion.md).
+
+## Calidad y reproducibilidad
+
+- **Pruebas** (`pytest`):
+  - trazabilidad con Octave;
+  - límites de propagación;
+  - fórmula del error esperado frente a Monte Carlo;
+  - optimalidad del diseño robusto y del ACC;
+  - lector del contrato;
+  - herramienta de diseño (coincidencia con el experimento, filtros, linealidad, separación de conjuntos, errores físicos, CLI);
+  - regeneración de los resultados.
+- **CI**: GitHub Actions con Python 3.10, 3.12 y 3.13.
+- **Determinismo**: los bancos llevan semilla. Con las mismas versiones de NumPy/SciPy los resultados se regeneran bit a bit; entre versiones, la prueba admite rtol = max(1e-6, 10·κ(H)·ε). Así, la solución sin regularizar a 125–250 Hz (κ ≈ 1e14–1e15) no tiene cifras reproducibles (hallazgo A2).
+
+## Plan
+
+| # | Tarea | Estado | Criterio de aceptación | Riesgos |
+|---|---|---|---|---|
+| 1 | Archivar el código MATLAB con referencias de Octave | ✅ | H reproducida con error < 10⁻¹³ | — |
+| 2 | Propagación con escala física y pistón en pantalla | ✅ | Pistón → 2× monopolo para ka → 0; directividad J1 | Sin acoplamiento mutuo |
+| 3 | Tikhonov, PM robusto, ACC | ✅ | Fórmula del error esperado verificada (2 %); ACC con contraste máximo | — |
+| 4 | Variabilidad TS con fuentes PC68-4 | ✅ (simulación) | Diseño robusto igual o mejor que el Tikhonov oráculo en 12/12 casos | σ sin verificar (B2) |
+| 4b | Herramienta de diseño (`design.py`, `abf-design`) | ✅ (simulación) | Reproduce el experimento de variabilidad (≤ 10⁻³ dB); excursión igual a la de AcousticSourceModeling | Filtros solo en las frecuencias del banco; Xmax no documentado |
+| 5 | WPMM y LCPMM (Olivieri et al., 2016) | Pendiente | Reproducir las tendencias del artículo | Texto completo no revisado |
+| 6 | Acoplamiento mutuo entre altavoces | Pendiente | Impedancia mutua de pistones en pantalla, con referencia verificada | Fuente por verificar |
+| 7 | Validación con un arreglo medido | Bloqueado | Requiere mediciones | No hay datos |

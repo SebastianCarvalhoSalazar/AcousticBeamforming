@@ -1,0 +1,14 @@
+{
+  "bank": "../data/source_banks/pc68_sigma_bl_306.npz",
+  "geometry": {
+    "sources": {"linear": {"n": 16, "spacing": 0.089}},
+    "receivers": {"semicircle": {"n": 37, "radius": 3.0}},
+    "bright": {"angle_deg": 115, "half_width": 1}
+  },
+  "target_pa": 1.0,
+  "method": "robust",
+  "beta": 0.0,
+  "n_estimation": 40,
+  "compare": ["tikhonov", "pinv"],
+  "limits": {"voltage_rms": null, "xmax_m": null}
+}
