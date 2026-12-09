@@ -2,7 +2,33 @@
 
 Beamforming algorithm based on the paper "Comparison of Strategies for Accurate Reproduction of a Target Signal with Compact Arrays of Loudspeakers for the Generation of Zones of Private Sound and Silence" (F. Olivieri, F. Fazi, P. Nelson and S. Fontana, *J. Audio Eng. Soc.*, 2016).
 
-<img src="https://raw.githubusercontent.com/SebastianCarvalhoSalazar/AcousticBeamforming/master/Assets/Example.jpg" width="50%"></img>
+<img src="Assets/Example.jpg" width="50%" alt="Sound field from the original MATLAB script">
+
+*Output of the original MATLAB script (2021, archived in `legacy/` with its known issues).*
+
+<!-- ecosystem:start (identical in AcousticSourceModeling, AcousticBeamforming and ElectroacousticSimulator) -->
+## Ecosystem
+
+Three repositories form one electroacoustic simulation chain. Each can be used on its own; the arrows show what flows between them.
+
+```mermaid
+flowchart LR
+  ASM["<b>AcousticSourceModeling</b><br/>loudspeaker and duct physics,<br/>validated against measurements"]
+  ABF["<b>AcousticBeamforming</b><br/>sound-zone filter design,<br/>robust to unit-to-unit variability"]
+  SIM["<b>ElectroacousticSimulator</b><br/>interactive web app"]
+  ASM -- "source bank file (.npz v1)" --> ABF
+  ASM -- "Python API" --> SIM
+  ABF -- "Python API" --> SIM
+```
+
+| Repository | Role | Depends on |
+|---|---|---|
+| [AcousticSourceModeling](https://github.com/SebastianCarvalhoSalazar/AcousticSourceModeling) | Physics: Thiele–Small loudspeaker with LR2 voice coil, piston radiation, lossy ducts (Zwikker–Kosten), Thévenin sources, Monte Carlo source banks | NumPy, SciPy |
+| [AcousticBeamforming](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming) | Array processing: pressure matching (robust, Tikhonov, `pinv`), acoustic contrast control, array design tool | NumPy, SciPy; reads source banks written by AcousticSourceModeling (file contract, no import) |
+| [ElectroacousticSimulator](https://github.com/SebastianCarvalhoSalazar/ElectroacousticSimulator) | Visualizer: runs both packages and plots their results next to the measurements | both packages, Streamlit, Plotly |
+
+The source-bank contract is specified in `docs/integracion.md`, identical in AcousticSourceModeling and AcousticBeamforming.
+<!-- ecosystem:end -->
 
 ## Original MATLAB code
 
@@ -26,6 +52,16 @@ python -m pytest -q
 python experiments/variabilidad_ts.py     # writes results/
 abf-design examples/diseno_pc68.json -o results/diseno_pc68   # array design example
 ```
+
+## Results
+
+**Contrast and reproduction error versus driver spread.** Sixteen simulated Dayton PC68-4 drivers; solid line: median over 80 simulated arrays, band: 5th–95th percentiles, dashed: nominal sources. Written by `experiments/variabilidad_ts.py`.
+
+<img src="results/variabilidad_ts.png" width="100%" alt="Acoustic contrast and reproduction error for four design methods and four driver spreads">
+
+**Array design example** (`abf-design examples/diseno_pc68.json`): contrast of three methods with real (simulated) sources, the drive voltage per driver and the cone excursion needed to reach 1 Pa in the bright zone. Grey: above c/(2d), where spatial aliasing is possible.
+
+<img src="results/diseno_pc68/diseno.png" width="100%" alt="Array design example: contrast, voltage and excursion">
 
 Main results with 16 simulated Dayton PC68-4 drivers (details in [`docs/auditoria.md`](docs/auditoria.md), in Spanish):
 
