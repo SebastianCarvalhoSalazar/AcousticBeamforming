@@ -14,6 +14,7 @@ dependencies = ["numpy>=1.26", "scipy>=1.11"]
 
 [project.scripts]
 abf-design = "acoustic_beamforming.design:cli"
+abf-fir = "acoustic_beamforming.fir:cli"
 
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8"]

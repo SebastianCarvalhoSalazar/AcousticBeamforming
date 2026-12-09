@@ -44,6 +44,7 @@ The original script is archived in [`legacy/`](legacy/README.md) (tag `v0-legacy
 - **Metrics**: acoustic contrast, reproduction error and array effort.
 - **Array design tool** (`design`, CLI `abf-design`): from a source bank and a JSON config (geometry, bright zone, target level, method), it writes per-driver complex voltage filters and the expected performance on simulated arrays not used in the design: contrast, achieved level, the gain needed to reach the target, and the voltage and cone excursion that gain requires. It warns about spatial aliasing, the far-field limit, and voltage or Xmax limits when given.
 - **Xmax and voltage as design constraints** (`"enforce_limits": true`): instead of only warning, each filter minimizes the same expected error with a per-driver amplitude bound, solved as a convex problem (accelerated projected gradient). It is checked against an independent optimizer and the optimality (KKT) conditions.
+- **Implementable FIR filters** (`fir`, CLI `abf-fir`): one time-domain filter per driver, ready for an audio processor, by frequency sampling of the design on an FFT grid. The assumptions are explicit and configurable: 48 kHz, a 125 Hz – 4 kHz control band, 2048 taps (21.3 ms latency) and a Tukey window. The report compares the FIR with the ideal per-frequency design on held-out arrays, and gives out-of-band gain and cone excursion.
 
 Real loudspeaker sources come from AcousticSourceModeling through the file contract in [`docs/integracion.md`](docs/integracion.md).
 
@@ -53,6 +54,8 @@ python -m pytest -q
 python experiments/variabilidad_ts.py     # writes results/
 abf-design examples/diseno_pc68.json -o results/diseno_pc68   # array design example
 abf-design examples/diseno_pc68_xmax.json -o results/diseno_pc68_xmax   # same, with Xmax enforced
+abf-fir examples/fir_pc68.json -o results/fir_pc68   # FIR filters (CSV coefficients, report, figure)
+python experiments/fir_convergencia.py   # FIR length and window study
 ```
 
 ## Results
@@ -69,12 +72,16 @@ abf-design examples/diseno_pc68_xmax.json -o results/diseno_pc68_xmax   # same, 
 
 <img src="results/diseno_pc68_xmax/diseno.png" width="100%" alt="Design with Xmax enforced: contrast, achieved level and excursion">
 
+**FIR filters** (`abf-fir examples/fir_pc68.json`): 16 filters of 2048 taps at 48 kHz, latency 21.3 ms on top of the 8.7 ms acoustic travel time, with Xmax enforced. On held-out arrays, at the 16 third-octave centres (which are off the FFT grid), they stay within 0.03 dB of contrast and 0.42 dB of level of the ideal per-frequency design. Out-of-band gain is −21 dB below 88 Hz and −86 dB above 5.7 kHz. The bright-zone response is not equalized: it follows the achieved level, from 0.21 Pa at 125 Hz to 0.85 Pa at 1.6 kHz per pascal of input. Sampling rate, band, length and latency are assumptions, not measured requirements; 1024 taps (10.7 ms) also meet the tolerance with less out-of-band rejection.
+
+<img src="results/fir_pc68/fir.png" width="100%" alt="FIR filters: coefficients, contrast and level against the ideal design, and magnitude response">
+
 Main results with 16 simulated Dayton PC68-4 drivers (details in [`docs/auditoria.md`](docs/auditoria.md), in Spanish):
 
 - **Unregularized `pinv` (the original method)**: it loses all acoustic contrast below about 1.6 kHz, even with the smallest simulated driver spread (σ_Bl = 2 %, source-gain spread ≈ 6 %).
 - **Robust pressure matching**: a regularization weighted by the variance of the source gains. It matches the best a-posteriori-tuned Tikhonov without tuning any parameter. At σ_Bl = 30.6 % and 1 kHz it keeps a median contrast of 15.5 dB, against 13.9 dB for Tikhonov with a fixed β.
 
-- **Design tool finding**: regularized designs trade level for robustness. With σ_Bl = 30.6 % the robust design reaches a median of 0.75 Pa of the 1 Pa target at 1 kHz and 0.22 Pa at 125 Hz. Reaching 1 Pa at 125 Hz would need about 16 mm of peak excursion, so at low frequency this array is limited by excursion, not by the algorithm. The PC68-4 Xmax is not in the project data, so feasibility is reported rather than decided.
+- **Design tool finding**: regularized designs trade level for robustness. With σ_Bl = 30.6 % the robust design reaches a median of 0.75 Pa of the 1 Pa target at 1 kHz and 0.22 Pa at 125 Hz. Reaching 1 Pa at 125 Hz would need about 16 mm of peak excursion, 7.8 times the 2.0 mm Xmax of the manufacturer spec sheet, so at low frequency this array is limited by excursion, not by the algorithm.
 
 All results are simulations under stated assumptions; there are no array measurements yet.
 

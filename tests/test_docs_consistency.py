@@ -185,3 +185,45 @@ def test_xmax_audit_numbers_match_results():
                  f"{_es(u['at_target']['excursion_p95_max_unit_m'] / d['limits']['xmax_m'])} veces Xmax"]
     missing = [e for e in expected if e not in text]
     assert not missing, f"auditoria.md no cita estos valores de results/diseno_pc68_xmax: {missing}"
+
+
+def _close_abs(a, b, path):
+    """Como _close_design, con tolerancia absoluta 1e-8 para los apartamientos cercanos a cero."""
+    if isinstance(b, dict):
+        assert isinstance(a, dict) and a.keys() == b.keys(), path
+        for k in b:
+            _close_abs(a[k], b[k], f"{path}/{k}")
+    elif isinstance(b, list):
+        assert isinstance(a, list) and len(a) == len(b), path
+        for i, (u, v) in enumerate(zip(a, b)):
+            _close_abs(u, v, f"{path}[{i}]")
+    elif isinstance(b, float):
+        assert math.isclose(a, b, rel_tol=RTOL, abs_tol=1e-8), f"{path}: {a!r} != {b!r}"
+    else:
+        assert a == b, path
+
+
+def test_fir_example_regenerates(tmp_path):
+    """results/fir_pc68 (coeficientes y reporte) se regenera con la CLI abf-fir."""
+    from acoustic_beamforming.fir import main
+
+    d = main([str(ROOT / "examples" / "fir_pc68.json"), "-o", str(tmp_path), "--no-plot"])
+    _close_abs(json.loads((tmp_path / "fir.json").read_text(encoding="utf-8")),
+               json.loads((ROOT / "results" / "fir_pc68" / "fir.json").read_text(encoding="utf-8")), "fir")
+    ref = np.loadtxt(ROOT / "results" / "fir_pc68" / "fir.csv", delimiter=",", skiprows=1)[:, 2:]
+    assert np.allclose(d.h, ref, rtol=1e-6, atol=1e-9 * np.abs(ref).max())
+
+
+def test_fir_audit_numbers_match_results():
+    text = (ROOT / "docs" / "auditoria.md").read_text().replace("**", "")
+    rows = json.loads((ROOT / "results" / "fir_convergencia.json").read_text(encoding="utf-8"))
+    names = {"rect": "rectangular", "tukey": "Tukey α = 0,5", "hann": "Hann"}
+    expected = [f"| {r['taps']} | {names[r['window']]} | {_es(r['latency_ms'])} | {_es(r['max_abs_dAC_dB'], 2)} | "
+                f"{_es(r['max_abs_dlevel_dB'], 2)} | {_es(r['max_abs_derr'], 3)} | {_es(r['gain_below_dB'])} | "
+                f"{_es(r['gain_above_dB'])} | {_es(1000 * r['max_excursion_p95_m'], 2)} |" for r in rows]
+    r = json.loads((ROOT / "results" / "fir_pc68" / "fir.json").read_text(encoding="utf-8"))
+    o = r["out_of_band"]
+    expected += [f"{_es(1000 * o['excursion_p95_max_below_m'], 2)} mm",
+                 f"{_es(r['fir']['acoustic_delay_ms'])} ms"]
+    missing = [e for e in expected if e not in text]
+    assert not missing, f"auditoria.md no cita estos valores de results/fir_*: {missing}"

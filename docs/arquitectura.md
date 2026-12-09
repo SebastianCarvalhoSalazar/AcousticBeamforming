@@ -9,6 +9,7 @@ solvers       pinv, Tikhonov, PM robusto, ACC
 metrics       contraste, error de reproducción, esfuerzo
 sources       lector del banco de fuentes (.npz v1) y estadística de las ganancias
 design        herramienta de diseño: configuración → filtros de tensión, desempeño esperado, advertencias (CLI)
+fir           filtros FIR por muestreo en frecuencia desde un banco en rejilla de FFT, con su verificación (CLI)
 experiments/  scripts reproducibles → results/ (fuera del paquete)
 ```
 
@@ -39,8 +40,9 @@ Las decisiones son las mismas que en AcousticSourceModeling (`docs/arquitectura.
 | 2 | Propagación con escala física y pistón en pantalla | ✅ | Pistón → 2× monopolo para ka → 0; directividad J1 | Sin acoplamiento mutuo |
 | 3 | Tikhonov, PM robusto, ACC | ✅ | Fórmula del error esperado verificada (2 %); ACC con contraste máximo | — |
 | 4 | Variabilidad TS con fuentes PC68-4 | ✅ (simulación) | Diseño robusto igual o mejor que el Tikhonov oráculo en 12/12 casos | σ sin verificar (B2) |
-| 4b | Herramienta de diseño (`design.py`, `abf-design`) | ✅ (simulación) | Reproduce el experimento de variabilidad (≤ 10⁻³ dB); excursión igual a la de AcousticSourceModeling | Filtros solo en las frecuencias del banco; Xmax no documentado |
+| 4b | Herramienta de diseño (`design.py`, `abf-design`) | ✅ (simulación) | Reproduce el experimento de variabilidad (≤ 10⁻³ dB); excursión igual a la de AcousticSourceModeling | Filtros por frecuencia (el FIR está en la fila 4d) |
 | 4c | Xmax y tensión como restricciones (`enforce_limits`, `pressure_matching_robust_bounded`) | ✅ (simulación) | Óptimo igual al de SLSQP y condiciones KKT; mejora escalar el filtro (auditoría §2c) | Xmax del PC68-4 (2,0 mm) es el nominal de la ficha técnica, no medido en las unidades del proyecto |
+| 4d | Filtros FIR implementables (`fir.py`, `abf-fir`) | ✅ (simulación) | A menos de 0,5 dB de contraste y 1 dB de nivel del diseño ideal en los tercios de octava, con los arreglos de evaluación (auditoría §2d) | Frecuencia de muestreo, banda, longitud y latencia son supuestos; sin ecualización |
 | 5 | WPMM y LCPMM (Olivieri et al., 2016) | Pendiente | Reproducir las tendencias del artículo | Texto completo no revisado |
 | 6 | Acoplamiento mutuo entre altavoces | Pendiente | Impedancia mutua de pistones en pantalla, con referencia verificada | Fuente por verificar |
 | 7 | Validación con un arreglo medido | Bloqueado | Requiere mediciones | No hay datos |

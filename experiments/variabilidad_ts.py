@@ -1,6 +1,6 @@
 """Impacto de la variabilidad Thiele–Small en el contraste acústico y el error de reproducción.
 
-Fuentes: bancos PC68-4 de AcousticSourceModeling (data/source_banks/*.npz). Para cada σ_Bl:
+Fuentes: bancos PC68-4 de AcousticSourceModeling (data/source_banks/pc68_sigma_bl_NNN.npz, tercios de octava). Para cada σ_Bl:
   * arreglos 0–39: conjunto de estimación (μ y s² de la ganancia g = U/U_nominal por frecuencia);
   * arreglos 40–119: conjunto de evaluación, independiente del diseño.
 Los filtros se diseñan con la H nominal y se evalúan con H·diag(g)·q.
@@ -170,7 +170,7 @@ def plot(results: dict, path: Path) -> None:
 
 def main() -> dict:
     OUT.mkdir(exist_ok=True)
-    paths = sorted((ROOT / "data" / "source_banks").glob("*.npz"))
+    paths = sorted((ROOT / "data" / "source_banks").glob("pc68_sigma_bl_[0-9][0-9][0-9].npz"))
     results = {p.stem: run_bank(p) for p in paths}
     extra = oracle_and_mismatch({p.stem: load_source_bank(p) for p in paths})
     (OUT / "robustez_oraculo.json").write_text(json.dumps(extra, indent=1, ensure_ascii=False))
