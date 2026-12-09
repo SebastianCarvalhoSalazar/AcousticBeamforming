@@ -54,6 +54,20 @@ Objetivo del código original: p_t = 1 Pa en los receptores de la zona brillante
   con q_max = min(V_lim·|U_nom|/vg, Xmax·ω·Sd/(√2·G95)). La cota de tensión es exacta, porque la tensión es el filtro: V_i = q_i·vg/U_nom. La de excursión vale para toda unidad cuya ganancia cumpla max_i |g_i| ≤ G95, donde G95 es el percentil 95 de max_i |g_i| sobre los arreglos de estimación; así se cumple en ~95 % de los arreglos. El objetivo es cuadrático y definido positivo, y cada restricción es un disco en el plano complejo: el problema es convexo y su mínimo es único. Se resuelve con FISTA (Beck y Teboulle, 2009): un paso de gradiente 2(Aq − b), con A y b los del PM robusto, seguido de la proyección sobre los discos, que recorta el módulo de cada q_i sin cambiar su fase. El paso es 1/λ_max(A). La parada exige que la proyección del paso de gradiente deje fijo el punto, que es la condición de optimalidad.
 - **Ganancia hasta el límite** (`at_limit`). Con cualquier límite dado, k = min(V_lim/max|V|, Xmax/x95) es la mayor ganancia que lo respeta, y k·mediana(nivel) el nivel que se lograría escalando el filtro.
 
+## 5. Filtros FIR (`fir.py`)
+
+- **Entrada y salida.** La entrada es la presión deseada en la zona brillante, s(t) [Pa]. La salida de cada filtro es la tensión de su altavoz, v_i = h_i * s [V], así que h está en V/Pa (con `target_pa` = 1).
+- **Rejilla.** El banco está en los bins f_k = k·fs/K de una FFT de K puntos. En cada bin de la banda de control y de sus transiciones, `design_array` da V_i(f_k), con el mismo método, los mismos límites y la misma separación de conjuntos que en el §4.
+- **Respuesta deseada.** D_i(f_k) = V_i(f_k)·W(f_k)·e^{−jω_k τa}, donde:
+  - W es 1 entre los bordes de la banda, fc·2^{∓1/6};
+  - W baja a 0 con un coseno alzado en log f a lo largo de `transition_oct` octavas, W = ½ − ½cos(π·ln(f/f0)/ln(f1/f0)), y es 0 fuera;
+  - τa es la distancia media del centro del arreglo a los receptores brillantes dividida por c.
+
+  Como el objetivo del diseño por frecuencia tiene fase nula, multiplicarlo por e^{−jωτa} pide que la zona brillante reciba la señal retrasada lo que tarda el sonido en llegar. Sin ese retardo, el filtro tendría que adelantarse a la entrada.
+- **Muestreo en frecuencia.** h̃ = IFFT_K(D), desplazada K/2 muestras para centrarla. El FIR toma las N muestras centrales y las multiplica por una ventana (rectangular, Hann o Tukey): h[n] = w[n]·h̃[n + K/2 − N/2]. Con N = K y ventana rectangular, H(f_k) = D(f_k)·e^{−jω_k N/(2fs)} exactamente. Con N < K, el recorte y la ventana suavizan la respuesta en frecuencia. La latencia del filtro es τm = (N/2)/fs, y la zona brillante recibe s(t − τa − τm).
+- **Evaluación.** La respuesta en frecuencia H_i(f) = Σ_n h_i[n] e^{−jωn/fs} se evalúa en cualquier f. Con V_i^FIR(f) = H_i(f)·e^{jω(τa+τm)}, el desempeño (contraste, nivel, error, tensión, excursión) se calcula como en el §4. En régimen permanente coincide con la convolución en el tiempo.
+- **Por tercio de octava.** Con espectro plano dentro de la banda, el contraste de cada arreglo es 10·log10(Σ_k ‖p_B,k‖²/N_B / Σ_k ‖p_D,k‖²/N_D), sumando sobre los bins de la banda.
+
 ## Referencias
 
 - L. Beranek y T. Mellow, *Acoustics: Sound Fields and Transducers*, Academic Press, 2012.

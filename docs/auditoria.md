@@ -102,9 +102,68 @@ Frecuencias donde la cota actúa (medianas sobre 80 arreglos de evaluación; "es
 
 **Hallazgo.** Con el Xmax del fabricante, la cota solo actúa a 125 Hz. El filtro robusto sin restricción del §2b pasaría el límite ahí: su excursión p95 es de 3,35 mm. Escalarlo hasta 2,0 mm deja 0,120 Pa. El diseño acotado da 1,7 veces más nivel (+4,8 dB) con menos error, a cambio de 0,2 dB de contraste. Frente al filtro sin restricción, que no es realizable, pierde solo 0,3 dB de nivel (0,207 frente a 0,215 Pa). A 160 Hz la excursión del filtro sin restricción (1,72 mm) ya cabe. Ninguno de los dos llega a 1 Pa a baja frecuencia: con este altavoz, el arreglo no puede dar ese nivel ahí.
 
+## 2d. Filtros FIR implementables (`abf-fir`)
+
+**Problema.** Los filtros de los §2b y §2c son un valor complejo por altavoz en cada tercio de octava. Un procesador de audio necesita, en cambio, un filtro en el tiempo por altavoz.
+
+**Supuestos explícitos.** Se eligieron; no salen de mediciones ni de un equipo concreto. Todos son parámetros de `fir` en la configuración:
+
+- Frecuencia de muestreo de 48 kHz.
+- Banda de control de 125 Hz a 4 kHz en tercios de octava (111–4490 Hz), con transiciones de coseno alzado de un tercio de octava (88–5657 Hz). Fuera, ganancia nula.
+- Objetivo: la zona brillante recibe la señal de entrada retrasada el tiempo de propagación desde el centro del arreglo (8,7 ms) más la latencia del FIR.
+- 2048 coeficientes con ventana de Tukey α = 0,5, es decir, 21,3 ms de latencia.
+- Sin ecualización.
+- Lo demás, como en el §2c: PM robusto y Xmax = 2,0 mm impuesto en cada frecuencia.
+
+**Método.** Muestreo en frecuencia. Se diseña en cada bin de una FFT de 4096 puntos (Δf = 11,7 Hz) con el banco `pc68_sigma_bl_306_fft4096.npz`, que tiene las mismas unidades que el de tercios de octava. Luego se toma la IFFT, se recorta y se aplica la ventana. Las fórmulas están en `fisica.md` §5.
+
+**Verificación** (`tests/test_fir.py`):
+
+- Con N = K y ventana rectangular, el FIR reproduce exactamente la respuesta deseada en los bins.
+- La respuesta en frecuencia con que se calculan las métricas coincide con la convolución en el tiempo.
+- Se compara con el diseño ideal por frecuencia en los 16 tercios de octava, con los mismos 80 arreglos de evaluación. Esas frecuencias no caen en la rejilla (quedan entre 0,07 y 0,47 bins de un bin), así que la diferencia incluye la interpolación entre bins, el recorte y la ventana.
+
+**Longitud y ventana** (`experiments/fir_convergencia.py` → `results/fir_convergencia.json`). Δ es el mayor apartamiento de las medianas frente al diseño ideal en los 16 tercios de octava. Las ganancias fuera de banda están en dB respecto al máximo en banda.
+
+| N | Ventana | Latencia [ms] | máx. \|ΔAC\| [dB] | máx. \|Δnivel\| [dB] | máx. \|Δerror\| | Ganancia bajo 88 Hz [dB] | Ganancia sobre 5657 Hz [dB] | Excursión p95 máx. [mm] |
+|---|---|---|---|---|---|---|---|---|
+| 512 | rectangular | 5,3 | 0,12 | 2,48 | 0,021 | −13,2 | −44,5 | 1,70 |
+| 512 | Tukey α = 0,5 | 5,3 | 0,23 | 3,07 | 0,034 | −11,7 | −55,3 | 1,48 |
+| 512 | Hann | 5,3 | 0,73 | 3,73 | 0,062 | −11,2 | −47,6 | 1,36 |
+| 1024 | rectangular | 10,7 | 0,09 | 0,36 | 0,006 | −17,4 | −59,5 | 1,99 |
+| 1024 | Tukey α = 0,5 | 10,7 | 0,05 | 1,22 | 0,008 | −15,0 | −74,3 | 1,86 |
+| 1024 | Hann | 10,7 | 0,15 | 2,51 | 0,024 | −13,5 | −60,5 | 1,60 |
+| 2048 | rectangular | 21,3 | 0,03 | 0,57 | 0,002 | −24,9 | −70,1 | 1,98 |
+| 2048 | Tukey α = 0,5 | 21,3 | 0,03 | 0,42 | 0,001 | −20,9 | −86,5 | 2,00 |
+| 2048 | Hann | 21,3 | 0,04 | 0,74 | 0,006 | −17,7 | −71,5 | 1,86 |
+| 4096 | rectangular | 42,7 | 0,03 | 0,17 | 0,001 | −35,4 | −77,9 | 1,94 |
+| 4096 | Tukey α = 0,5 | 42,7 | 0,01 | 0,01 | 0,000 | −32,6 | −101,4 | 1,99 |
+| 4096 | Hann | 42,7 | 0,02 | 0,02 | 0,001 | −24,7 | −83,6 | 1,91 |
+
+**Elección.** La tolerancia adoptada (un supuesto) es |ΔAC| ≤ 0,5 dB y |Δnivel| ≤ 1 dB en todos los tercios de octava.
+
+- La cumplen N = 1024 con ventana rectangular y todas las variantes de 2048 y 4096 coeficientes.
+- Se elige 2048 con Tukey: tiene margen en nivel (0,42 dB) y la mayor atenuación sobre la banda entre las de 2048 (−86,5 dB).
+- N = 1024 rectangular también cumple, con la mitad de latencia (10,7 ms), a cambio de 27 dB menos de atenuación sobre la banda y 3,5 dB menos bajo ella.
+- Qué latencia es aceptable depende de la aplicación, y no está definido en el proyecto.
+- Los mayores apartamientos están a 125 Hz, cerca de la resonancia del altavoz (117 Hz), donde los filtros cambian rápido con la frecuencia.
+
+**Resultado del ejemplo** (`examples/fir_pc68.json` → `results/fir_pc68/`):
+
+- **Contraste por tercio de octava** (suponiendo espectro plano dentro de cada banda): queda a menos de 0,2 dB del ideal en la frecuencia central, salvo a 2500 Hz, donde da 15,7 dB frente a 16,8 dB. La banda incluye la caída de contraste hacia 3 kHz (aliasing espacial por encima de 1928 Hz). Es la diferencia entre promediar la banda y evaluar su centro, no un error del FIR: en la frecuencia central, el FIR y el ideal coinciden (< 0,01 dB).
+- **Excursión:** el p95 máximo es de 2,00 mm, con Xmax impuesto. Por debajo de la banda no pasa de 0,17 mm.
+- **Respuesta en la zona brillante:** no es plana. Va de 0,21 Pa a 125 Hz a 0,85 Pa a 1,6 kHz por cada Pa de entrada (12 dB), porque no se ecualiza. Ecualizarla a plano no es realizable con este altavoz a baja frecuencia (§2b).
+- **Retardos:** la propagación agrega 8,7 ms y el FIR 21,3 ms.
+
+**Limitaciones.**
+
+- Solo simulación.
+- El FIR se evalúa en régimen permanente frecuencia por frecuencia. Para el modelo lineal, eso equivale a la convolución (se prueba).
+- El banco empieza en 23,4 Hz: no se evalúa la excursión por debajo de esa frecuencia.
+
 ## 3. Limitaciones y supuestos
 
 - Los σ de la tesis (incluido σ_Bl = 30,6 %) no están verificados contra Laurin y Reichard (2008); ver AcousticSourceModeling, `docs/auditoria.md`, bloqueo B2. Por eso los resultados se dan como barrido de σ_Bl.
 - Sin acoplamiento mutuo de radiación entre altavoces; pistón rígido; bobina sin variación entre unidades.
 - Todos los resultados son simulaciones. No hay mediciones del arreglo.
-- La herramienta de diseño entrega filtros en tercios de octava (las frecuencias del banco). Para un filtro FIR implementable hace falta un banco en una malla densa de frecuencias y un diseño del filtro en el tiempo, que no están implementados.
+- Los filtros FIR (§2d) dependen de supuestos elegidos: frecuencia de muestreo, banda, longitud, ventana y latencia. No se ecualiza la respuesta en la zona brillante.
