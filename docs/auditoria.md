@@ -39,6 +39,8 @@ Conclusiones, todas condicionadas a los σ supuestos y al modelo sin acoplamient
    - Con σ real de 2 %, diseñar suponiendo 30,6 % sube el error de 0,181 a 0,205 (+13 %).
    - Con σ real de 30,6 %, diseñar suponiendo 2 % lo sube de 0,258 a 0,371 (+44 %).
    - Conviene una estimación conservadora de σ.
+   - En las 16 bandas (`experiments/sigma_bl_desajuste.py` → `results/sigma_bl_desajuste.json`), con el peor caso sobre los σ reales del barrido: diseñar con 2 % puede subir el error hasta +107,55 % (800 Hz) y bajar la mediana del contraste hasta 3,16 dB; con 5 %, +67,45 % y 2,18 dB. Diseñar con 10 % o con 30,6 % es casi equivalente: peor arrepentimiento de 23,9 y 24,36 %, y pérdida de contraste de 0,89 y 0,96 dB. Con 30,6 % el peor caso es menor entre 200 Hz y 1 kHz; con 10 %, entre 1,25 y 4 kHz (a 2 kHz, sobreestimar cuesta +24,4 % y subestimar +12,1 %, al revés que a 1 kHz).
+   - Lectura para el bloqueo B2 de AcousticSourceModeling (σ_Bl sin verificar; las lecturas compatibles con la tabla de la tesis van de ≈ 3 a ≈ 31 %): mientras el σ supuesto esté entre 10 y 30,6 %, los filtros cambian poco. Lo que sí depende del σ real es el desempeño que se puede prometer, que conviene informar como un intervalo sobre el barrido y no con un solo σ. Los demás σ (Re, Mms, Cms, Rms) siguen siendo los de la tesis, sin verificar.
 4. **ACC logra el mayor contraste nominal, pero es el más sensible a la variabilidad.** A 250 Hz y σ_Bl = 30,6 % cae de 8,8 a 1,5 dB. Su error de reproducción es alto por construcción, porque no controla la fase en la zona brillante.
 5. **Arriba de c/(2d) = 1,93 kHz hay aliasing espacial.** El contraste cae a 10–11 dB en 3,15–4 kHz para todos los métodos. Es un límite de la geometría, no de los algoritmos.
 

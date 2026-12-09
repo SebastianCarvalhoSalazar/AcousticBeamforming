@@ -250,3 +250,25 @@ def test_eq_audit_numbers_match_results():
     assert not missing, f"auditoria.md no cita estos valores de la ecualización: {missing}"
     fir = next(x for x in rows if math.isclose(x["eq_transition_oct"], r["fir"]["eq_transition_oct"]))
     assert math.isclose(fir["max_input_pa"], mi["pa"], rel_tol=1e-9)
+
+
+def test_sigma_bl_mismatch_regenerates_and_matches_audit(tmp_path):
+    spec = importlib.util.spec_from_file_location("sigma_bl_desajuste", ROOT / "experiments" / "sigma_bl_desajuste.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    new = mod.main(tmp_path / "s.json")
+    ref = json.loads((ROOT / "results" / "sigma_bl_desajuste.json").read_text())
+    _close_design(new, ref, 1e-6, "sigma_bl_desajuste")
+    text = (ROOT / "docs" / "auditoria.md").read_text()
+    s = ref["summary"]
+    i2k = ref["f"].index(2000.0)
+    expected = [f"+{_es(s['pc68_sigma_bl_020']['max_over_bands_pct'], 2)} %",
+                f"{_es(-s['pc68_sigma_bl_020']['worst_contrast_change_dB'], 2)} dB",
+                f"+{_es(s['pc68_sigma_bl_050']['max_over_bands_pct'], 2)} %",
+                f"{_es(-s['pc68_sigma_bl_050']['worst_contrast_change_dB'], 2)} dB",
+                f"{_es(s['pc68_sigma_bl_100']['max_over_bands_pct'], 1)} y {_es(s['pc68_sigma_bl_306']['max_over_bands_pct'], 2)} %",
+                f"{_es(-s['pc68_sigma_bl_100']['worst_contrast_change_dB'], 2)} y {_es(-s['pc68_sigma_bl_306']['worst_contrast_change_dB'], 2)} dB",
+                f"+{_es(ref['worst_regret_pct']['pc68_sigma_bl_306'][i2k], 1)} %",
+                f"+{_es(ref['worst_regret_pct']['pc68_sigma_bl_020'][i2k], 1)} %"]
+    missing = [e for e in expected if e not in text]
+    assert not missing, missing

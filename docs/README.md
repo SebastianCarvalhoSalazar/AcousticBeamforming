@@ -17,6 +17,7 @@
 | Fórmula del error esperado bajo variabilidad de las ganancias | `solvers.expected_error` | `test_expected_error_formula_matches_monte_carlo` | — |
 | El PM robusto minimiza el error esperado | `solvers.pressure_matching_robust` | `test_robust_solution_is_minimum_of_expected_error` | — |
 | El robusto iguala al Tikhonov oráculo | `experiments/variabilidad_ts.py` | `tests/test_docs_consistency.py` | `results/robustez_oraculo.json` |
+| Costo de suponer un σ_Bl equivocado en las 16 bandas: diseñar con 10 o 30,6 % acota el peor arrepentimiento en ≈ 24 % y la pérdida de contraste en < 1 dB; con 2 o 5 %, hasta +108 % y 3,2 dB | `experiments/sigma_bl_desajuste.py` | `tests/test_docs_consistency.py` | `results/sigma_bl_desajuste.json` |
 | Tabla de contraste a 1 kHz | `experiments/variabilidad_ts.py` | `tests/test_docs_consistency.py` | `results/variabilidad_ts.json` |
 | La herramienta de diseño reproduce el experimento de variabilidad | `design.design_array` | `tests/test_design.py::test_matches_validated_experiment` | — |
 | Ejemplo de diseño: nivel logrado, ganancia, tensión y excursión para el objetivo | `examples/diseno_pc68.json` | `tests/test_docs_consistency.py` | `results/diseno_pc68/diseno.json` |

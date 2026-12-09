@@ -52,6 +52,7 @@ Real loudspeaker sources come from AcousticSourceModeling through the file contr
 python -m pip install -e ".[dev]"
 python -m pytest -q
 python experiments/variabilidad_ts.py     # writes results/
+python experiments/sigma_bl_desajuste.py  # cost of assuming the wrong Bl spread
 abf-design examples/diseno_pc68.json -o results/diseno_pc68   # array design example
 abf-design examples/diseno_pc68_xmax.json -o results/diseno_pc68_xmax   # same, with Xmax enforced
 abf-fir examples/fir_pc68.json -o results/fir_pc68   # FIR filters (CSV coefficients, report, figure)
