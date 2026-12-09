@@ -151,6 +151,13 @@ def test_equalization_reports_max_input_within_xmax(published):
     assert next(t for t in trade if t["eq_low_hz"] == 200)["max_flat_level_pa"] == pytest.approx(mi["pa"])
 
 
+def test_tradeoff_lists_only_valid_starts(fir_bank):
+    """La tabla de compromiso solo ofrece inicios que FIRSpec acepta (dentro de band_hz)."""
+    d = design_fir(fir_bank, geometry_from_config(GEOMETRY), 1.0, "robust", 0.0, 40, {"xmax_m": 2e-3}, True,
+                   FIRSpec(band_hz=(160.0, 4000.0)))
+    assert [t["eq_low_hz"] for t in d.report["eq"]["tradeoff"]] == [160, 200, 250, 315]
+
+
 def test_eq_gain_curve():
     f = np.geomspace(80, 6000, 400)
     level = 0.2 + 0.8 * (f / 6000) ** 0.3

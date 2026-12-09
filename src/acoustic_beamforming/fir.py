@@ -381,7 +381,9 @@ def design_fir(bank: SourceBank, geo: Geometry, target_pa: float, method: str = 
               "level_design_pa": [[float(f), float(x)] for f, x in zip(fs_sel, level_s)]}
         if lim.get("xmax_m") is not None:
             x_un = np.array([r["excursion_p95_max_unit_m"] for r in rows])[sel] / eq_lin[sel]
-            eq["tradeoff"] = eq_tradeoff(fs_sel, level_s, x_un, target_pa, e2, spec.eq_transition_oct, lim["xmax_m"])
+            lows = tuple(x for x in EQ_CANDIDATES_HZ if spec.band_hz[0] <= x <= spec.band_hz[1])  # FIRSpec las admite
+            eq["tradeoff"] = eq_tradeoff(fs_sel, level_s, x_un, target_pa, e2, spec.eq_transition_oct, lim["xmax_m"],
+                                         lows)
     check = None
     if check_bank is not None:
         _same_units(bank, check_bank)
