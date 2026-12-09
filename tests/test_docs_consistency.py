@@ -227,3 +227,26 @@ def test_fir_audit_numbers_match_results():
                  f"{_es(r['fir']['acoustic_delay_ms'])} ms"]
     missing = [e for e in expected if e not in text]
     assert not missing, f"auditoria.md no cita estos valores de results/fir_*: {missing}"
+
+
+def test_eq_audit_numbers_match_results():
+    """Las tablas del §2e (inicio y ancho de rampa de la ecualización) salen de los JSON."""
+    text = (ROOT / "docs" / "auditoria.md").read_text().replace("**", "")
+    r = json.loads((ROOT / "results" / "fir_pc68" / "fir.json").read_text(encoding="utf-8"))
+    e, mi = r["eq"], r["max_input"]
+    expected = [f"| {x['eq_low_hz']:g} | {_es(x['max_boost_dB'])} | {_es(x['max_flat_level_pa'], 2)} | "
+                f"{_es(x['max_flat_level_dB_SPL'])} | {x['limiting_f_Hz']:.0f} |" for x in e["tradeoff"]]
+    rows = json.loads((ROOT / "results" / "eq_rampa.json").read_text(encoding="utf-8"))
+    expected += [f"| {_es(x['eq_transition_oct'], 2)} | {_es(x['max_abs_dAC_dB'], 2)} | {_es(x['max_abs_dlevel_dB'], 2)} | "
+                 f"{_es(x['max_abs_derr'], 3)} | {_es(x['level_200Hz_pa'], 2)} | {_es(x['max_input_pa'], 2)} | "
+                 f"{_es(x['max_input_dB_SPL'])} |" for x in rows]
+    expected += [f"Refuerzo máximo de {_es(e['max_boost_dB'])} dB",
+                 f"Entrada máxima de {_es(mi['pa'], 2)} Pa ({_es(mi['dB_SPL'])} dB SPL), limitada a {mi['limiting_f_Hz']:.0f} Hz",
+                 f"{_es(1000 * r['max_excursion_p95_m'], 2)} mm",
+                 f"{_es(r['max_voltage_V'])} V por Pa",
+                 f"hasta {_es(e['flatness_eval']['max_p5_p95_spread_dB'])} dB",
+                 f"{_es(r['out_of_band']['gain_below_dB'])} dB bajo 88 Hz"]
+    missing = [x for x in expected if x not in text]
+    assert not missing, f"auditoria.md no cita estos valores de la ecualización: {missing}"
+    fir = next(x for x in rows if math.isclose(x["eq_transition_oct"], r["fir"]["eq_transition_oct"]))
+    assert math.isclose(fir["max_input_pa"], mi["pa"], rel_tol=1e-9)

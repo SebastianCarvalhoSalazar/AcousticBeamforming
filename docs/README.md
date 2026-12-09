@@ -22,6 +22,8 @@
 | Ejemplo de diseño: nivel logrado, ganancia, tensión y excursión para el objetivo | `examples/diseno_pc68.json` | `tests/test_docs_consistency.py` | `results/diseno_pc68/diseno.json` |
 | El diseño con límites impuestos es el óptimo (SLSQP, KKT) y mejora escalar el filtro | `solvers.pressure_matching_robust_bounded` | `tests/test_solvers.py` | — |
 | Muestreo en frecuencia exacto en los bins; la respuesta del FIR coincide con la convolución | `fir.fir_from_response`, `fir.fir_response` | `tests/test_fir.py` | — |
-| Filtros FIR del ejemplo: a menos de 0,5 dB (contraste) y 1 dB (nivel) del diseño ideal en los tercios de octava; Xmax respetado; atenuación fuera de banda | `examples/fir_pc68.json` | `tests/test_fir.py`, `tests/test_docs_consistency.py` | `results/fir_pc68/` |
+| Filtros FIR del ejemplo: a menos de 0,5 dB (contraste) y 1 dB (nivel) del diseño ideal en los tercios de octava; atenuación fuera de banda; sin ecualización, Xmax respetado | `examples/fir_pc68.json` | `tests/test_fir.py`, `tests/test_docs_consistency.py` | `results/fir_pc68/` |
 | Longitud y ventana del FIR: apartamiento, atenuación fuera de banda y latencia | `experiments/fir_convergencia.py` | `tests/test_docs_consistency.py` | `results/fir_convergencia.json` |
+| Ecualización del FIR: contraste sin cambio, nivel plano desde 200 Hz, entrada máxima por Xmax y compromiso según el inicio | `fir.eq_gain_db`, `fir.eq_tradeoff`, `examples/fir_pc68.json` | `tests/test_fir.py`, `tests/test_docs_consistency.py` | `results/fir_pc68/fir.json` (`eq`, `max_input`) |
+| Ancho de la rampa de ecualización bajo 200 Hz | `experiments/eq_rampa.py` | `tests/test_docs_consistency.py` | `results/eq_rampa.json` |
 | Ejemplo con Xmax impuesto (2,0 mm, ficha técnica del PC68-4): nivel, contraste y error frente al filtro escalado | `examples/diseno_pc68_xmax.json` | `tests/test_design.py`, `tests/test_docs_consistency.py` | `results/diseno_pc68_xmax/diseno.json` |

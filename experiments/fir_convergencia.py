@@ -5,7 +5,8 @@ impuesto). Para cada longitud N y ventana se diseña el FIR desde el banco en la
 (48 kHz, K = 4096) y se compara con el diseño ideal en los 16 tercios de octava de
 ``pc68_sigma_bl_306.npz`` (las mismas unidades; esas frecuencias no caen en la rejilla), con los
 80 arreglos de evaluación. Se informa el mayor apartamiento de las medianas de contraste, nivel
-y error, la ganancia fuera de banda, la excursión y la latencia (N/2)/fs.
+y error, la ganancia fuera de banda, la excursión y la latencia (N/2)/fs. Sin ecualización: el
+estudio aísla el error del recorte y la ventana (la ecualización se estudia en ``eq_rampa.py``).
 
 Uso: python experiments/fir_convergencia.py  → results/fir_convergencia.json
 """
@@ -35,7 +36,7 @@ def main() -> list[dict]:
     rows = []
     for n in TAPS:
         for win, alpha in WINDOWS:
-            spec = FIRSpec(taps=n, window=win, alpha=alpha)
+            spec = FIRSpec(taps=n, window=win, alpha=alpha, eq_low_hz=None)  # solo recorte y ventana
             d = design_fir(bank, geo, cfg["target_pa"], cfg["method"], cfg["beta"], cfg["n_estimation"],
                            cfg["limits"], cfg["enforce_limits"], spec, check)
             r = d.report
