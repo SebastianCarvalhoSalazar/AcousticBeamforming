@@ -179,7 +179,7 @@ Frecuencias donde la cota actúa (medianas sobre 80 arreglos de evaluación; "es
 - Suavizado de un tercio de octava.
 - Rampa de 0,5 octavas bajo el inicio, elegida con el estudio de más abajo.
 
-**Inicio de la ecualización** (`eq.tradeoff` en `results/fir_pc68/fir.json`). Nivel plano máximo sin que la excursión p95 del peor altavoz supere Xmax = 2,0 mm. Las alternativas se estiman con la excursión del FIR publicado dividida por su ecualización y la de cada alternativa; para 200 Hz el valor es exacto.
+**Inicio de la ecualización** (`eq.tradeoff` en `results/fir_pc68/fir.json`). Nivel plano máximo sin que la excursión p95 del peor altavoz supere Xmax = 2,0 mm. Las alternativas se estiman con la excursión del FIR publicado, dividida por su ecualización y multiplicada por la de cada alternativa; para 200 Hz el valor es exacto.
 
 | Inicio [Hz] | Refuerzo máximo [dB] | Nivel plano máximo [Pa] | [dB SPL] | Frecuencia que limita [Hz] |
 |---|---|---|---|---|
