@@ -14,7 +14,17 @@ tiempo por altavoz. Este módulo lo obtiene así:
    ``transition_oct`` octavas a cada lado y es 0 fuera. τa es el retardo acústico medio del
    centro del arreglo a la zona brillante: el objetivo es que la zona brillante reciba la señal
    de entrada retrasada lo que tarda el sonido en llegar.
-4. **Filtro.** h = ventana · (IFFT de D, centrada y recortada a N coeficientes). El recorte añade
+4. **Ecualización** (``eq_low_hz``; ``None`` la desactiva). El diseño por frecuencia no da un
+   nivel plano en la zona brillante: el método robusto cambia nivel por contraste y Xmax recorta
+   los graves. Se multiplica D_i(f) por una ganancia E(f) común a todos los altavoces, así que el
+   contraste no cambia. E = target_pa / L(f), con L el nivel mediano en la zona brillante de los
+   arreglos de *diseño* (los de evaluación no se usan), suavizado por ``eq_smoothing_oct``
+   octavas (promedio de potencia). Se aplica de ``eq_low_hz`` al borde alto de la banda; por
+   encima se mantiene el último valor y por debajo vuelve a 0 dB con un coseno alzado en log f
+   de ``transition_oct`` octavas, para no reforzar los graves donde manda Xmax. Con E, 1 Pa de
+   entrada da target_pa en la zona brillante (mediana); el reporte da la entrada máxima que
+   respeta Xmax y el compromiso para otros ``eq_low_hz``.
+5. **Filtro.** h = ventana · (IFFT de D, centrada y recortada a N coeficientes). El recorte añade
    una latencia τm = (N/2)/fs: la zona brillante recibe la señal retrasada τa + τm.
 
 Entrada del filtro: la presión deseada en la zona brillante, s(t) [Pa]. Salida: la tensión del
@@ -24,17 +34,17 @@ altavoz i, v_i = h_i * s [V]. Con ``target_pa`` = 1, h está en V/Pa.
 
 * desempeño del FIR en todos los bins del banco con arreglos de evaluación, y por tercio de
   octava suponiendo espectro plano dentro de cada banda;
-* ``check``: frente al diseño por frecuencia ideal, en las frecuencias de otro banco con las
-  mismas unidades (los tercios de octava, que no caen en la rejilla): mide el error que agregan
-  la interpolación entre bins, el recorte y la ventana;
-* fuera de banda: ganancia del FIR respecto al máximo en banda y excursión de los altavoces.
-
-No se ecualiza: la respuesta en la zona brillante sigue el nivel logrado por el diseño por
-frecuencia, que con los métodos regularizados no es plano (se informa).
+* ``check``: frente al diseño por frecuencia ideal (con la misma ecualización, interpolada en
+  log f), en las frecuencias de otro banco con las mismas unidades (los tercios de octava, que no
+  caen en la rejilla): mide el error que agregan la interpolación entre bins, el recorte y la
+  ventana;
+* fuera de banda: ganancia del FIR respecto al máximo en banda y excursión de los altavoces;
+* ecualización: planitud de la mediana con los arreglos de evaluación, entrada máxima por Xmax.
 
 Uso: ``abf-fir config.json [-o directorio]``. La configuración es la de ``abf-design`` más
 ``check_bank`` (opcional) y ``fir``: ``{"fs": 48000, "taps": 2048, "window": "tukey", "alpha":
-0.5, "band_hz": [125, 4000], "transition_oct": 0.3333}``.
+0.5, "band_hz": [125, 4000], "transition_oct": 0.3333, "eq_low_hz": 200, "eq_smoothing_oct":
+0.3333}`` (``"eq_low_hz": null``: sin ecualización).
 """
 
 from __future__ import annotations
@@ -60,6 +70,7 @@ THIRD_OCTAVES = (25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 50
                  2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000)
 WINDOWS = ("rect", "hann", "tukey")
 _PER_BIN_WARNING = re.compile(r"^\d+(\.\d+)? Hz: ")
+EQ_CANDIDATES_HZ = (125.0, 160.0, 200.0, 250.0, 315.0)
 
 
 @dataclass(frozen=True)
@@ -70,6 +81,9 @@ class FIRSpec:
     alpha: float = 0.5
     band_hz: tuple[float, float] = (125.0, 4000.0)
     transition_oct: float = 1 / 3
+    eq_low_hz: float | None = 200.0
+    eq_smoothing_oct: float = 1 / 3
+    eq_transition_oct: float = 0.5
 
     def __post_init__(self):
         if self.window not in WINDOWS:
@@ -78,6 +92,10 @@ class FIRSpec:
             raise ValueError("taps debe ser par y ≥ 2")
         if not 0 < self.band_hz[0] < self.band_hz[1] or self.transition_oct <= 0:
             raise ValueError("band_hz debe ser creciente y positiva, y transition_oct > 0")
+        if self.eq_low_hz is not None and not self.band_hz[0] <= self.eq_low_hz < self.band_hz[1]:
+            raise ValueError("eq_low_hz debe estar dentro de band_hz (o ser None: sin ecualización)")
+        if self.eq_smoothing_oct < 0 or self.eq_transition_oct <= 0:
+            raise ValueError("eq_smoothing_oct debe ser ≥ 0 y eq_transition_oct > 0")
 
     @property
     def edges(self) -> tuple[float, float, float, float]:
@@ -159,6 +177,64 @@ def energy_window(h: NDArray, fs: float, frac: float = 0.999) -> tuple[float, fl
     return max(tc - half, 0.0), min(tc + half, t[-1]), float(e[m].sum() / total)
 
 
+def smooth_level(f: NDArray, level: NDArray, octaves: float) -> NDArray[np.float64]:
+    """Promedio de potencia de ``level`` en ±octaves/2 alrededor de cada frecuencia."""
+    f, level = np.asarray(f, float), np.asarray(level, float)
+    if octaves <= 0:
+        return level.copy()
+    half = 2 ** (octaves / 2)
+    return np.array([np.sqrt(np.mean(level[(f >= x / half) & (f <= x * half)] ** 2)) for x in f])
+
+
+def eq_gain_db(f: NDArray, level_smooth: NDArray, target: float, low_hz: float, high_hz: float,
+               transition_oct: float) -> NDArray[np.float64]:
+    """Ganancia de ecualización [dB] en ``f``: plana a ``target`` entre low_hz y high_hz, se mantiene
+    por encima de high_hz y vuelve a 0 dB por debajo de low_hz (coseno alzado en log f)."""
+    f = np.asarray(f, float)
+    g = 20 * np.log10(target / np.asarray(level_smooth, float))
+    if not f[0] <= low_hz < high_hz <= f[-1] * 2 ** (1 / 12):
+        raise ValueError("eq_low_hz y el borde alto de la banda deben estar dentro de las frecuencias diseñadas")
+    lf = np.log(f)
+    g_low = float(np.interp(np.log(low_hz), lf, g))  # ganancia plena desde low_hz exacto
+    g_high = float(np.interp(np.log(high_hz), lf, g))
+    out = np.where(f > high_hz, g_high, g)
+    f0 = low_hz / 2 ** transition_oct
+    below = f < low_hz
+    ramp = np.zeros(f.size)
+    r = below & (f > f0)
+    ramp[r] = 0.5 - 0.5 * np.cos(np.pi * np.log(f[r] / f0) / np.log(low_hz / f0))
+    out[below] = g_low * ramp[below]
+    return out
+
+
+def _bright_level(voltage: NDArray, bank: SourceBank, geo: Geometry, arrays: slice, c: float,
+                  rho: float) -> NDArray[np.float64]:
+    """Nivel RMS mediano en la zona brillante, por frecuencia, con los arreglos ``arrays``."""
+    out = []
+    for i, f in enumerate(bank.f):
+        q = voltage[i] * bank.u_nominal[i] / bank.vg
+        H = baffled_piston(geo.sources, geo.receivers, f, bank.radius, c=c, rho=rho)
+        P = (bank.gains[arrays, :, i] * q) @ H.T
+        out.append(np.median(np.sqrt(np.mean(np.abs(P[:, geo.bright]) ** 2, axis=1))))
+    return np.array(out)
+
+
+def eq_tradeoff(f: NDArray, level_smooth: NDArray, x95_unequalized: NDArray, target: float, high_hz: float,
+                transition_oct: float, xmax_m: float, lows=EQ_CANDIDATES_HZ) -> list[dict]:
+    """Para cada inicio de ecualización: refuerzo máximo y nivel plano máximo sin superar Xmax (p95)."""
+    rows = []
+    for lo in lows:
+        if not f[0] <= lo < high_hz:
+            continue
+        g = eq_gain_db(f, level_smooth, target, lo, high_hz, transition_oct)
+        x = x95_unequalized * 10 ** (g / 20)
+        k = int(np.argmax(x))
+        p_max = target * xmax_m / x[k]
+        rows.append({"eq_low_hz": lo, "max_boost_dB": float(g.max()), "max_flat_level_pa": float(p_max),
+                     "max_flat_level_dB_SPL": float(20 * np.log10(p_max / 20e-6)), "limiting_f_Hz": float(f[k])})
+    return rows
+
+
 def _pct(x) -> dict:
     return {f"p{p}": float(np.percentile(x, p)) for p in (5, 50, 95)}
 
@@ -214,8 +290,15 @@ def design_fir(bank: SourceBank, geo: Geometry, target_pa: float, method: str = 
     w_f = spec.taper(bank.f)
     sel = w_f > 0
     ideal = design_array(_subbank(bank, sel), geo, target_pa, method, beta, n_estimation, (), limits, enforce_limits)
+    eq_db = np.zeros(bank.f.size)
+    level_s = None
+    if spec.eq_low_hz is not None:
+        level_est = _bright_level(ideal.voltage, _subbank(bank, sel), geo, slice(0, n_estimation), c, rho)
+        level_s = smooth_level(bank.f[sel], level_est, spec.eq_smoothing_oct)
+        eq_db[sel] = eq_gain_db(bank.f[sel], level_s, target_pa, spec.eq_low_hz, e2, spec.eq_transition_oct)
+    eq_lin = 10 ** (eq_db / 20)
     v_ideal = np.zeros((bank.f.size, geo.sources.shape[0]), complex)
-    v_ideal[sel] = ideal.voltage * w_f[sel, None]
+    v_ideal[sel] = ideal.voltage * (w_f[sel] * eq_lin[sel])[:, None]
     D = np.zeros((n_fft // 2 + 1, v_ideal.shape[1]), complex)
     k = np.round(bank.f / df).astype(int)
     D[k] = v_ideal * np.exp(-2j * np.pi * bank.f * tau_a)[:, None]
@@ -271,10 +354,34 @@ def design_fir(bank: SourceBank, geo: Geometry, target_pa: float, method: str = 
     lim = dict(limits or {})
     vmax = max(r["voltage_max_V_per_Pa"] for r in rows) * target_pa
     xmax95 = max(r["excursion_p95_max_unit_m"] for r in rows)
+    max_input = None
+    if lim.get("xmax_m") is not None:
+        k = int(np.argmax([r["excursion_p95_max_unit_m"] for r in rows]))
+        max_input = {"pa": target_pa * lim["xmax_m"] / xmax95, "limiting_f_Hz": rows[k]["f_Hz"]}
+        max_input["dB_SPL"] = float(20 * np.log10(max_input["pa"] / 20e-6))
     if lim.get("voltage_rms") is not None and vmax > lim["voltage_rms"]:
         warn.append(f"el FIR pide hasta {vmax:.2f} V > límite {lim['voltage_rms']} V (por tono de {target_pa:g} Pa)")
     if lim.get("xmax_m") is not None and xmax95 > lim["xmax_m"] * 1.02:
-        warn.append(f"excursión del FIR (p95) {1000 * xmax95:.2f} mm > Xmax {1000 * lim['xmax_m']:.2f} mm")
+        warn.append(f"con {target_pa:g} Pa de entrada la excursión del FIR (p95) llega a {1000 * xmax95:.2f} mm > "
+                    f"Xmax {1000 * lim['xmax_m']:.2f} mm (a {max_input['limiting_f_Hz']:.0f} Hz): entrada máxima "
+                    f"{max_input['pa']:.2f} Pa ({max_input['dB_SPL']:.1f} dB SPL)")
+    eq = None
+    if spec.eq_low_hz is not None:
+        fs_sel = bank.f[sel]
+        ev = [(r["f_Hz"], r["actual"]["bright_rms_pa"]) for r in rows
+              if spec.eq_low_hz <= r["f_Hz"] <= e2 and "actual" in r]
+        dev = np.array([20 * np.log10(a["p50"] / target_pa) for _, a in ev])
+        spread = np.array([20 * np.log10(a["p95"] / a["p5"]) for _, a in ev])
+        eq = {"low_hz": spec.eq_low_hz, "high_hz": e2, "smoothing_oct": spec.eq_smoothing_oct,
+              "target_pa": target_pa, "estimated_with": f"mediana de los {n_estimation} arreglos de diseño",
+              "max_boost_dB": float(eq_db.max()), "min_gain_dB": float(eq_db[sel].min()),
+              "flatness_eval": {"max_abs_dev_p50_dB": float(np.abs(dev).max()),
+                                "max_p5_p95_spread_dB": float(spread.max())},
+              "gain_dB": [[float(f), float(g)] for f, g in zip(fs_sel, eq_db[sel])],
+              "level_design_pa": [[float(f), float(x)] for f, x in zip(fs_sel, level_s)]}
+        if lim.get("xmax_m") is not None:
+            x_un = np.array([r["excursion_p95_max_unit_m"] for r in rows])[sel] / eq_lin[sel]
+            eq["tradeoff"] = eq_tradeoff(fs_sel, level_s, x_un, target_pa, e2, spec.eq_transition_oct, lim["xmax_m"])
     check = None
     if check_bank is not None:
         _same_units(bank, check_bank)
@@ -282,12 +389,15 @@ def design_fir(bank: SourceBank, geo: Geometry, target_pa: float, method: str = 
         cb = _subbank(check_bank, cm)
         ref = design_array(cb, geo, target_pa, method, beta, n_estimation, (), limits, enforce_limits)
         vf = response(cb.f)
+        # misma ecualización que el FIR, interpolada en log f (los tercios no caen en la rejilla)
+        e_check = 10 ** (np.interp(np.log(cb.f), np.log(bank.f[sel]), eq_db[sel]) / 20)
         check = []
         for i, f in enumerate(cb.f):
             H = baffled_piston(geo.sources, geo.receivers, f, bank.radius, c=c, rho=rho)
             g = cb.gains[n_estimation:, :, i]
             a = _evaluate(vf[i] * cb.u_nominal[i] / cb.vg, H, geo, target_pa * geo.target, g)["actual"]
-            b = ref.performance[i]["actual"]
+            b = _evaluate(ref.voltage[i] * e_check[i] * cb.u_nominal[i] / cb.vg, H, geo, target_pa * geo.target,
+                          g)["actual"]
             check.append({"f_Hz": float(f), "fir": a, "ideal": b,
                           "dAC_dB": a["AC_dB"]["p50"] - b["AC_dB"]["p50"],
                           "dlevel_dB": float(20 * np.log10(a["bright_rms_pa"]["p50"] / b["bright_rms_pa"]["p50"])),
@@ -295,13 +405,15 @@ def design_fir(bank: SourceBank, geo: Geometry, target_pa: float, method: str = 
     report = {
         "fir": {"fs": spec.fs, "taps": spec.taps, "window": spec.window, "alpha": spec.alpha,
                 "band_hz": list(spec.band_hz), "transition_oct": spec.transition_oct, "edges_Hz": list(spec.edges),
+                "eq_low_hz": spec.eq_low_hz, "eq_smoothing_oct": spec.eq_smoothing_oct,
+                "eq_transition_oct": spec.eq_transition_oct,
                 "n_fft": n_fft, "delta_f_Hz": df, "latency_ms": 1000 * spec.latency_s,
                 "acoustic_delay_ms": 1000 * tau_a, "units": "V por Pa de presión deseada en la zona brillante"},
         "method": method, "beta": beta, "target_pa": target_pa, "n_estimation": n_estimation,
         "n_evaluation": bank.u.shape[0] - n_estimation, "limits": {"voltage_rms": lim.get("voltage_rms"),
                                                                     "xmax_m": lim.get("xmax_m")},
         "enforce_limits": enforce_limits, "air": {"c": c, "rho": rho},
-        "max_voltage_V": vmax, "max_excursion_p95_m": xmax95,
+        "max_voltage_V": vmax, "max_excursion_p95_m": xmax95, "max_input": max_input, "eq": eq,
         "bins": rows, "third_octaves": bands, "out_of_band": out_band, "check": check,
         "check_summary": None if check is None else {
             "max_abs_dAC_dB": max(abs(x["dAC_dB"]) for x in check),
@@ -316,7 +428,11 @@ def design_fir(bank: SourceBank, geo: Geometry, target_pa: float, method: str = 
             "centro del arreglo) + τm (latencia del FIR)",
             f"FIR de {spec.taps} coeficientes por muestreo en frecuencia (Δf = {df:.3g} Hz) con ventana {spec.window}"
             + (f" α = {spec.alpha:g}" if spec.window == "tukey" else ""),
-            "sin ecualización: la respuesta en la zona brillante sigue el nivel logrado por el diseño por frecuencia",
+            ("sin ecualización: la respuesta en la zona brillante sigue el nivel logrado por el diseño por frecuencia"
+             if spec.eq_low_hz is None else
+             f"ecualización común a todos los altavoces desde {spec.eq_low_hz:g} Hz hasta el borde alto de la banda, "
+             f"calculada con la mediana de los arreglos de diseño (simulados) y suavizada por "
+             f"{spec.eq_smoothing_oct:.3g} octavas; no corrige la variación entre unidades ni la sala"),
             "métricas por tercio de octava: espectro plano dentro de cada banda"],
     }
     return FIRDesign(h, spec, bank.f, v_fir, v_ideal, report, warn)
@@ -390,8 +506,13 @@ def plot(d: FIRDesign, path: str | Path) -> None:
         else:
             a.plot([b["fc_Hz"] for b in r["third_octaves"]], [b[key]["p50"] for b in r["third_octaves"]], "s",
                    color="#333333", ms=4, label="FIR, promedio por tercio (espectro plano)")
+        if k == 1 and r.get("eq"):
+            a.axhline(r["eq"]["target_pa"], color="#666666", lw=1, ls=":", label="objetivo ecualizado")
+            a.axvline(r["eq"]["low_hz"], color="#666666", lw=1, ls="--")
+            a.text(r["eq"]["low_hz"] * 1.04, 0.03, f"ecualizado desde {r['eq']['low_hz']:g} Hz",
+                   transform=a.get_xaxis_transform(), fontsize=7, color="#666666")
         a.set_ylabel(lab)
-        a.legend(frameon=False, fontsize=8)
+        a.legend(frameon=False, fontsize=8, loc="lower right" if k == 1 and r.get("eq") else "best")
     ff = np.geomspace(10, d.spec.fs / 2, 4000)
     mag = np.abs(fir_response(d.h, ff, d.spec.fs)).max(axis=1)
     ref = max(b["voltage_max_V_per_Pa"] for b in ib)
@@ -412,8 +533,13 @@ def plot(d: FIRDesign, path: str | Path) -> None:
         a.grid(True, color="#dddddd", lw=0.5)
         for s in ("top", "right"):
             a.spines[s].set_visible(False)
+    eq = r.get("eq")
+    eq_txt = "Sin ecualización." if not eq else (
+        f"Ecualización común desde {eq['low_hz']:g} Hz con los arreglos de diseño" +
+        (f"; entrada máxima por Xmax {r['max_input']['pa']:.2f} Pa ({r['max_input']['dB_SPL']:.1f} dB SPL)."
+         if r.get("max_input") else "."))
     fig.text(0.5, 0.005, f"Fuentes reales: {r['n_evaluation']} arreglos simulados no usados en el diseño. "
-             "Gris: transiciones de la banda de control. Sin ecualización.", ha="center", fontsize=8, color="#666666")
+             f"Gris: transiciones de la banda de control. {eq_txt}", ha="center", fontsize=8, color="#666666")
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(path, dpi=150)
     plt.close(fig)
@@ -437,6 +563,11 @@ def main(argv: list[str] | None = None) -> FIRDesign:
     for b in r["third_octaves"]:
         print(f"  {b['fc_Hz']:>6g} Hz  AC {b['AC_dB']['p5']:5.1f} / {b['AC_dB']['p50']:5.1f} / {b['AC_dB']['p95']:5.1f} dB"
               f"   nivel {b['bright_rms_pa']['p50']:5.2f} Pa")
+    if r.get("eq"):
+        e = r["eq"]
+        print(f"  ecualización desde {e['low_hz']:g} Hz: refuerzo máximo {e['max_boost_dB']:.1f} dB; mediana a "
+              f"±{e['flatness_eval']['max_abs_dev_p50_dB']:.1f} dB del objetivo; entrada máxima por Xmax "
+              + (f"{r['max_input']['pa']:.2f} Pa ({r['max_input']['dB_SPL']:.1f} dB SPL)" if r.get("max_input") else "—"))
     if r["check_summary"]:
         s = r["check_summary"]
         print(f"  frente al diseño ideal por frecuencia: |ΔAC| ≤ {s['max_abs_dAC_dB']:.2f} dB, "

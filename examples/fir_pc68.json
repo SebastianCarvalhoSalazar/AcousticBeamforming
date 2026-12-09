@@ -1,17 +1,46 @@
 {
-  "note": "Filtros FIR con supuestos explícitos (fs = 48 kHz, 2048 coeficientes, ventana de Tukey α = 0,5, banda de 125 Hz a 4 kHz). Xmax = 2,0 mm de la ficha técnica del PC68-4, impuesto en cada bin.",
+  "note": "Filtros FIR con supuestos explícitos (fs = 48 kHz, 2048 coeficientes, ventana de Tukey α = 0,5, banda de 125 Hz a 4 kHz). Xmax = 2,0 mm de la ficha técnica del PC68-4, impuesto en cada bin. Ecualización común desde 200 Hz (rampa de 0,5 octavas por debajo).",
   "bank": "../data/source_banks/pc68_sigma_bl_306_fft4096.npz",
   "check_bank": "../data/source_banks/pc68_sigma_bl_306.npz",
   "geometry": {
-    "sources": {"linear": {"n": 16, "spacing": 0.089}},
-    "receivers": {"semicircle": {"n": 37, "radius": 3.0}},
-    "bright": {"angle_deg": 115, "half_width": 1}
+    "sources": {
+      "linear": {
+        "n": 16,
+        "spacing": 0.089
+      }
+    },
+    "receivers": {
+      "semicircle": {
+        "n": 37,
+        "radius": 3.0
+      }
+    },
+    "bright": {
+      "angle_deg": 115,
+      "half_width": 1
+    }
   },
   "target_pa": 1.0,
   "method": "robust",
   "beta": 0.0,
   "n_estimation": 40,
-  "limits": {"voltage_rms": null, "xmax_m": 0.002},
+  "limits": {
+    "voltage_rms": null,
+    "xmax_m": 0.002
+  },
   "enforce_limits": true,
-  "fir": {"fs": 48000, "taps": 2048, "window": "tukey", "alpha": 0.5, "band_hz": [125, 4000], "transition_oct": 0.3333333333333333}
+  "fir": {
+    "fs": 48000,
+    "taps": 2048,
+    "window": "tukey",
+    "alpha": 0.5,
+    "band_hz": [
+      125,
+      4000
+    ],
+    "transition_oct": 0.3333333333333333,
+    "eq_low_hz": 200,
+    "eq_smoothing_oct": 0.3333333333333333,
+    "eq_transition_oct": 0.5
+  }
 }

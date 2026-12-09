@@ -58,12 +58,19 @@ Objetivo del código original: p_t = 1 Pa en los receptores de la zona brillante
 
 - **Entrada y salida.** La entrada es la presión deseada en la zona brillante, s(t) [Pa]. La salida de cada filtro es la tensión de su altavoz, v_i = h_i * s [V], así que h está en V/Pa (con `target_pa` = 1).
 - **Rejilla.** El banco está en los bins f_k = k·fs/K de una FFT de K puntos. En cada bin de la banda de control y de sus transiciones, `design_array` da V_i(f_k), con el mismo método, los mismos límites y la misma separación de conjuntos que en el §4.
-- **Respuesta deseada.** D_i(f_k) = V_i(f_k)·W(f_k)·e^{−jω_k τa}, donde:
+- **Respuesta deseada.** D_i(f_k) = V_i(f_k)·W(f_k)·E(f_k)·e^{−jω_k τa}, donde:
   - W es 1 entre los bordes de la banda, fc·2^{∓1/6};
   - W baja a 0 con un coseno alzado en log f a lo largo de `transition_oct` octavas, W = ½ − ½cos(π·ln(f/f0)/ln(f1/f0)), y es 0 fuera;
-  - τa es la distancia media del centro del arreglo a los receptores brillantes dividida por c.
+  - τa es la distancia media del centro del arreglo a los receptores brillantes dividida por c;
+  - E es la ecualización, igual para todos los altavoces (E = 1 con `eq_low_hz` = null).
 
   Como el objetivo del diseño por frecuencia tiene fase nula, multiplicarlo por e^{−jωτa} pide que la zona brillante reciba la señal retrasada lo que tarda el sonido en llegar. Sin ese retardo, el filtro tendría que adelantarse a la entrada.
+- **Ecualización.** Sea L(f_k) la mediana, sobre los arreglos de *diseño*, del nivel RMS en la zona brillante con V_i(f_k), y L̃ su promedio de potencia en ±`eq_smoothing_oct`/2 octavas: L̃(f)² = media de L² en esa ventana. Entonces:
+  - G(f) = 20·log10(target_pa/L̃(f)) dB entre f_eq = `eq_low_hz` y el borde alto de la banda; por encima se mantiene el valor del borde;
+  - por debajo de f_eq, G(f) = G(f_eq)·(½ − ½cos(π·ln(f/f0)/ln(f_eq/f0))) con f0 = f_eq·2^{−`eq_transition_oct`}, y 0 bajo f0;
+  - E = 10^{G/20}.
+
+  Como E multiplica por igual a todos los altavoces, la presión en cada receptor se escala por E y el contraste no cambia. La mediana del nivel en la zona brillante pasa a ser target_pa por unidad de entrada, salvo donde L varía en menos de `eq_smoothing_oct` octavas. La excursión crece en el factor E, así que el reporte da la entrada máxima que respeta Xmax: p_max = target_pa·Xmax/máx_f x95(f).
 - **Muestreo en frecuencia.** h̃ = IFFT_K(D), desplazada K/2 muestras para centrarla. El FIR toma las N muestras centrales y las multiplica por una ventana (rectangular, Hann o Tukey): h[n] = w[n]·h̃[n + K/2 − N/2]. Con N = K y ventana rectangular, H(f_k) = D(f_k)·e^{−jω_k N/(2fs)} exactamente. Con N < K, el recorte y la ventana suavizan la respuesta en frecuencia. La latencia del filtro es τm = (N/2)/fs, y la zona brillante recibe s(t − τa − τm).
 - **Evaluación.** La respuesta en frecuencia H_i(f) = Σ_n h_i[n] e^{−jωn/fs} se evalúa en cualquier f. Con V_i^FIR(f) = H_i(f)·e^{jω(τa+τm)}, el desempeño (contraste, nivel, error, tensión, excursión) se calcula como en el §4. En régimen permanente coincide con la convolución en el tiempo.
 - **Por tercio de octava.** Con espectro plano dentro de la banda, el contraste de cada arreglo es 10·log10(Σ_k ‖p_B,k‖²/N_B / Σ_k ‖p_D,k‖²/N_D), sumando sobre los bins de la banda.

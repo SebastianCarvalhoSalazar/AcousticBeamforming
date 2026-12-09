@@ -112,7 +112,7 @@ Frecuencias donde la cota actúa (medianas sobre 80 arreglos de evaluación; "es
 - Banda de control de 125 Hz a 4 kHz en tercios de octava (111–4490 Hz), con transiciones de coseno alzado de un tercio de octava (88–5657 Hz). Fuera, ganancia nula.
 - Objetivo: la zona brillante recibe la señal de entrada retrasada el tiempo de propagación desde el centro del arreglo (8,7 ms) más la latencia del FIR.
 - 2048 coeficientes con ventana de Tukey α = 0,5, es decir, 21,3 ms de latencia.
-- Sin ecualización.
+- Ecualización desde 200 Hz (§2e). El estudio de longitud y ventana se hace sin ella, para aislar el error del recorte y la ventana.
 - Lo demás, como en el §2c: PM robusto y Xmax = 2,0 mm impuesto en cada frecuencia.
 
 **Método.** Muestreo en frecuencia. Se diseña en cada bin de una FFT de 4096 puntos (Δf = 11,7 Hz) con el banco `pc68_sigma_bl_306_fft4096.npz`, que tiene las mismas unidades que el de tercios de octava. Luego se toma la IFFT, se recorta y se aplica la ventana. Las fórmulas están en `fisica.md` §5.
@@ -148,12 +148,12 @@ Frecuencias donde la cota actúa (medianas sobre 80 arreglos de evaluación; "es
 - Qué latencia es aceptable depende de la aplicación, y no está definido en el proyecto.
 - Los mayores apartamientos están a 125 Hz, cerca de la resonancia del altavoz (117 Hz), donde los filtros cambian rápido con la frecuencia.
 
-**Resultado del ejemplo** (`examples/fir_pc68.json` → `results/fir_pc68/`):
+**Resultado del ejemplo** (`examples/fir_pc68.json` → `results/fir_pc68/`, con la ecualización del §2e):
 
-- **Contraste por tercio de octava** (suponiendo espectro plano dentro de cada banda): queda a menos de 0,2 dB del ideal en la frecuencia central, salvo a 2500 Hz, donde da 15,7 dB frente a 16,8 dB. La banda incluye la caída de contraste hacia 3 kHz (aliasing espacial por encima de 1928 Hz). Es la diferencia entre promediar la banda y evaluar su centro, no un error del FIR: en la frecuencia central, el FIR y el ideal coinciden (< 0,01 dB).
-- **Excursión:** el p95 máximo es de 2,00 mm, con Xmax impuesto. Por debajo de la banda no pasa de 0,17 mm.
-- **Respuesta en la zona brillante:** no es plana. Va de 0,21 Pa a 125 Hz a 0,85 Pa a 1,6 kHz por cada Pa de entrada (12 dB), porque no se ecualiza. Ecualizarla a plano no es realizable con este altavoz a baja frecuencia (§2b).
-- **Retardos:** la propagación agrega 8,7 ms y el FIR 21,3 ms.
+- **Frente al diseño ideal** con la misma ecualización, en los 16 tercios de octava: |ΔAC| ≤ 0,03 dB y |Δnivel| ≤ 0,23 dB.
+- **Contraste por tercio de octava** (suponiendo espectro plano dentro de cada banda): a 2500 Hz da 14,8 dB frente a 16,8 dB en la frecuencia central. La banda incluye la caída de contraste hacia 3 kHz (aliasing espacial por encima de 1928 Hz). Es la diferencia entre promediar la banda y evaluar su centro, no un error del FIR: en la frecuencia central, el FIR y el ideal coinciden (< 0,01 dB).
+- **Fuera de banda:** −27,6 dB bajo 88 Hz y −86,5 dB sobre 5657 Hz, respecto al máximo en banda. Por debajo de la banda, la excursión no pasa de 0,18 mm.
+- **Retardos:** la propagación agrega 8,7 ms y el FIR 21,3 ms. La ecualización va dentro del mismo FIR y no agrega latencia.
 
 **Limitaciones.**
 
@@ -161,9 +161,70 @@ Frecuencias donde la cota actúa (medianas sobre 80 arreglos de evaluación; "es
 - El FIR se evalúa en régimen permanente frecuencia por frecuencia. Para el modelo lineal, eso equivale a la convolución (se prueba).
 - El banco empieza en 23,4 Hz: no se evalúa la excursión por debajo de esa frecuencia.
 
+## 2e. Ecualización de los filtros FIR (`eq_low_hz`)
+
+**Problema.** Sin ecualizar, el nivel en la zona brillante va de 0,22 Pa a 125 Hz a 0,85 Pa a 1,6 kHz por cada Pa de entrada (12 dB). El método robusto cambia nivel por contraste, y Xmax recorta los graves. Una voz o una pieza musical se oiría con otro timbre.
+
+**Método** (fórmulas en `fisica.md` §5):
+
+- La ganancia E(f) es la misma para los 16 altavoces, así que escala por igual la zona brillante y la oscura: el contraste no cambia.
+- E = target_pa/L̃(f). L̃ es la mediana del nivel en la zona brillante con los 40 arreglos de diseño (los de evaluación no se usan), promediada en potencia en un tercio de octava.
+- Se aplica desde `eq_low_hz` hasta el borde alto de la banda (4490 Hz). Por encima se mantiene; por debajo vuelve a 0 dB con un coseno alzado de `eq_transition_oct` octavas, para no reforzar los graves donde manda Xmax.
+- Va dentro del mismo FIR: D se multiplica por E antes de la IFFT, sin otro filtro ni más latencia.
+
+**Supuestos explícitos** (parámetros de `fir`):
+
+- Inicio en 200 Hz. Lo eligió el usuario entre las alternativas de la tabla siguiente: cubre la voz con margen de nivel.
+- Respuesta objetivo plana, 1 Pa en la zona brillante por cada Pa de entrada.
+- Suavizado de un tercio de octava.
+- Rampa de 0,5 octavas bajo el inicio, elegida con el estudio de más abajo.
+
+**Inicio de la ecualización** (`eq.tradeoff` en `results/fir_pc68/fir.json`). Nivel plano máximo sin que la excursión p95 del peor altavoz supere Xmax = 2,0 mm. Las alternativas se estiman con la excursión del FIR publicado dividida por su ecualización y la de cada alternativa; para 200 Hz el valor es exacto.
+
+| Inicio [Hz] | Refuerzo máximo [dB] | Nivel plano máximo [Pa] | [dB SPL] | Frecuencia que limita [Hz] |
+|---|---|---|---|---|
+| 125 | 13,6 | 0,22 | 80,9 | 129 |
+| 160 | 12,2 | 0,27 | 82,5 | 152 |
+| 200 | 10,5 | 0,61 | 89,7 | 188 |
+| 250 | 9,6 | 1,04 | 94,3 | 152 |
+| 315 | 8,7 | 1,04 | 94,3 | 152 |
+
+Desde 250 Hz el límite lo pone la parte sin ecualizar, cerca de la resonancia: ahí el diseño ya está en Xmax con 1 Pa.
+
+**Ancho de la rampa** (`experiments/eq_rampa.py` → `results/eq_rampa.json`), con inicio en 200 Hz. Δ es el mayor apartamiento del FIR frente al diseño ideal con la misma ecualización, en los 16 tercios de octava.
+
+| Rampa [oct] | máx. \|ΔAC\| [dB] | máx. \|Δnivel\| [dB] | máx. \|Δerror\| | Nivel a 200 Hz [Pa] | Entrada máxima [Pa] | [dB SPL] |
+|---|---|---|---|---|---|---|
+| 0,33 | 0,03 | 0,59 | 0,217 | 0,92 | 0,68 | 90,7 |
+| 0,50 | 0,03 | 0,23 | 0,059 | 0,96 | 0,61 | 89,7 |
+| 0,67 | 0,03 | 0,26 | 0,023 | 0,97 | 0,55 | 88,8 |
+| 1,00 | 0,01 | 0,24 | 0,023 | 0,97 | 0,47 | 87,4 |
+
+**Elección.** Una rampa estrecha deja más nivel de entrada porque refuerza menos donde manda Xmax. Pero su esquina en 200 Hz es más brusca que lo que el FIR de 2048 coeficientes resuelve (unos 23 Hz), y el FIR se aparta más del diseño. Con 0,5 octavas, el apartamiento baja a menos de la mitad que con 1/3 (0,23 dB frente a 0,59 dB) a cambio de 1 dB de nivel máximo. Rampas más anchas no mejoran el apartamiento y siguen restando nivel.
+
+**Verificación** (`tests/test_fir.py`, con los 80 arreglos de evaluación):
+
+- El contraste por bin difiere menos de 0,05 dB del FIR sin ecualizar.
+- La mediana del nivel queda a menos de 0,5 dB del objetivo entre 200 Hz y 1928 Hz (medido: ±0,25 dB desde 211 Hz).
+- Bajo 141 Hz (200 Hz menos 0,5 octavas) no se refuerza: a 125 Hz el nivel queda en 0,21 Pa, igual que sin ecualizar (0,22 Pa).
+- La entrada máxima informada lleva la excursión justo a Xmax.
+
+**Resultado del ejemplo:**
+
+- Refuerzo máximo de 10,5 dB.
+- Nivel de 0,96 Pa en la frecuencia central de 200 Hz y 1,00 Pa a 250 Hz.
+- Entrada máxima de 0,61 Pa (89,7 dB SPL), limitada a 188 Hz. Con 1 Pa de entrada la excursión llegaría a 3,29 mm, y el reporte lo advierte.
+- La tensión máxima sube a 13,7 V por Pa. El proyecto no define un límite de tensión, así que el amplificador no se verifica.
+
+**Limitaciones.**
+
+- **Muesca del aliasing espacial.** Entre 2,5 y 2,8 kHz la mediana va de 1,10 a 0,76 Pa (+0,8 / −2,4 dB). El suavizado de un tercio de octava no sigue la caída de nivel del aliasing espacial, que depende de la geometría. Seguirla exigiría reforzar una muesca estrecha.
+- **Variación entre unidades.** La ecualización corrige la mediana. La dispersión entre unidades (p5–p95 de hasta 3,8 dB) no se corrige con una ganancia común.
+- **Datos de entrada.** Se calcula con arreglos simulados en campo libre. En una instalación real habría que calcularla con la respuesta medida en sitio.
+
 ## 3. Limitaciones y supuestos
 
 - Los σ de la tesis (incluido σ_Bl = 30,6 %) no están verificados contra Laurin y Reichard (2008); ver AcousticSourceModeling, `docs/auditoria.md`, bloqueo B2. Por eso los resultados se dan como barrido de σ_Bl.
 - Sin acoplamiento mutuo de radiación entre altavoces; pistón rígido; bobina sin variación entre unidades.
 - Todos los resultados son simulaciones. No hay mediciones del arreglo.
-- Los filtros FIR (§2d) dependen de supuestos elegidos: frecuencia de muestreo, banda, longitud, ventana y latencia. No se ecualiza la respuesta en la zona brillante.
+- Los filtros FIR (§2d) dependen de supuestos elegidos: frecuencia de muestreo, banda, longitud, ventana y latencia. La ecualización (§2e) también es un supuesto: inicio en 200 Hz, objetivo plano y una curva calculada con arreglos simulados, no con mediciones.

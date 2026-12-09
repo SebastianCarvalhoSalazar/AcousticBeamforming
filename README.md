@@ -44,7 +44,7 @@ The original script is archived in [`legacy/`](legacy/README.md) (tag `v0-legacy
 - **Metrics**: acoustic contrast, reproduction error and array effort.
 - **Array design tool** (`design`, CLI `abf-design`): from a source bank and a JSON config (geometry, bright zone, target level, method), it writes per-driver complex voltage filters and the expected performance on simulated arrays not used in the design: contrast, achieved level, the gain needed to reach the target, and the voltage and cone excursion that gain requires. It warns about spatial aliasing, the far-field limit, and voltage or Xmax limits when given.
 - **Xmax and voltage as design constraints** (`"enforce_limits": true`): instead of only warning, each filter minimizes the same expected error with a per-driver amplitude bound, solved as a convex problem (accelerated projected gradient). It is checked against an independent optimizer and the optimality (KKT) conditions.
-- **Implementable FIR filters** (`fir`, CLI `abf-fir`): one time-domain filter per driver, ready for an audio processor, by frequency sampling of the design on an FFT grid. The assumptions are explicit and configurable: 48 kHz, a 125 Hz – 4 kHz control band, 2048 taps (21.3 ms latency) and a Tukey window. The report compares the FIR with the ideal per-frequency design on held-out arrays, and gives out-of-band gain and cone excursion.
+- **Implementable FIR filters** (`fir`, CLI `abf-fir`): one time-domain filter per driver, ready for an audio processor, by frequency sampling of the design on an FFT grid. The assumptions are explicit and configurable: 48 kHz, a 125 Hz – 4 kHz control band, 2048 taps (21.3 ms latency), a Tukey window, and a common equalization that flattens the bright-zone level from 200 Hz (`eq_low_hz`, `null` to turn it off). The equalization is the same gain for every driver, so it leaves contrast unchanged. The report compares the FIR with the ideal per-frequency design on held-out arrays, and gives out-of-band gain, cone excursion, the maximum input level that keeps the excursion within Xmax, and that level for other equalization start frequencies.
 
 Real loudspeaker sources come from AcousticSourceModeling through the file contract in [`docs/integracion.md`](docs/integracion.md).
 
@@ -56,6 +56,7 @@ abf-design examples/diseno_pc68.json -o results/diseno_pc68   # array design exa
 abf-design examples/diseno_pc68_xmax.json -o results/diseno_pc68_xmax   # same, with Xmax enforced
 abf-fir examples/fir_pc68.json -o results/fir_pc68   # FIR filters (CSV coefficients, report, figure)
 python experiments/fir_convergencia.py   # FIR length and window study
+python experiments/eq_rampa.py           # equalization ramp width study
 ```
 
 ## Results
@@ -72,7 +73,7 @@ python experiments/fir_convergencia.py   # FIR length and window study
 
 <img src="results/diseno_pc68_xmax/diseno.png" width="100%" alt="Design with Xmax enforced: contrast, achieved level and excursion">
 
-**FIR filters** (`abf-fir examples/fir_pc68.json`): 16 filters of 2048 taps at 48 kHz, latency 21.3 ms on top of the 8.7 ms acoustic travel time, with Xmax enforced. On held-out arrays, at the 16 third-octave centres (which are off the FFT grid), they stay within 0.03 dB of contrast and 0.42 dB of level of the ideal per-frequency design. Out-of-band gain is −21 dB below 88 Hz and −86 dB above 5.7 kHz. The bright-zone response is not equalized: it follows the achieved level, from 0.21 Pa at 125 Hz to 0.85 Pa at 1.6 kHz per pascal of input. Sampling rate, band, length and latency are assumptions, not measured requirements; 1024 taps (10.7 ms) also meet the tolerance with less out-of-band rejection.
+**FIR filters** (`abf-fir examples/fir_pc68.json`): 16 filters of 2048 taps at 48 kHz, latency 21.3 ms on top of the 8.7 ms acoustic travel time, with Xmax enforced. They include a common equalization from 200 Hz: the median bright-zone level is flat at 1 Pa per pascal of input (within ±0.25 dB from 211 Hz to 1928 Hz, the spatial aliasing limit), with up to 10.5 dB of boost. Without it, the level went from 0.22 Pa at 125 Hz to 0.85 Pa at 1.6 kHz. Below 200 Hz the gain ramps back to 0 dB over half an octave, because Xmax limits the low end. The boost has a cost: the excursion stays within Xmax only up to 0.61 Pa of input (89.7 dB SPL), against 1.0 Pa without equalization. On held-out arrays, at the 16 third-octave centres (which are off the FFT grid), the filters stay within 0.03 dB of contrast and 0.23 dB of level of the ideal per-frequency design with the same equalization. Out-of-band gain is −27.6 dB below 88 Hz and −86.5 dB above 5.7 kHz. Sampling rate, band, length, latency and equalization (start frequency, flat target, curve estimated from simulated arrays) are assumptions, not measured requirements. Without equalization, 1024 taps (10.7 ms) also meet the tolerance with less out-of-band rejection. See `docs/auditoria.md` §2d–2e.
 
 <img src="results/fir_pc68/fir.png" width="100%" alt="FIR filters: coefficients, contrast and level against the ideal design, and magnitude response">
 

@@ -1,0 +1,50 @@
+[
+ {
+  "eq_transition_oct": 0.3333333333333333,
+  "max_abs_dAC_dB": 0.025921015798950897,
+  "max_abs_dlevel_dB": 0.5875653355459269,
+  "max_abs_derr": 0.2173916895349346,
+  "level_200Hz_pa": 0.9207023005697887,
+  "dlevel_200Hz_dB": -0.46874312265780127,
+  "max_input_pa": 0.6834961264330079,
+  "max_input_dB_SPL": 90.67412123952911,
+  "limiting_f_Hz": 199.21875,
+  "max_abs_dev_p50_dB": 2.4242844888049104
+ },
+ {
+  "eq_transition_oct": 0.5,
+  "max_abs_dAC_dB": 0.03321676207701696,
+  "max_abs_dlevel_dB": 0.22993203588966044,
+  "max_abs_derr": 0.05881898752883563,
+  "level_200Hz_pa": 0.9561608180304979,
+  "dlevel_200Hz_dB": -0.14434861811784,
+  "max_input_pa": 0.6078178464494771,
+  "max_input_dB_SPL": 89.65486903617416,
+  "limiting_f_Hz": 187.5,
+  "max_abs_dev_p50_dB": 2.4242848355433293
+ },
+ {
+  "eq_transition_oct": 0.6666666666666666,
+  "max_abs_dAC_dB": 0.027722345502779966,
+  "max_abs_dlevel_dB": 0.2624165811815768,
+  "max_abs_derr": 0.02333167534015912,
+  "level_200Hz_pa": 0.965045267897352,
+  "dlevel_200Hz_dB": -0.0653579325125332,
+  "max_input_pa": 0.5519926733271275,
+  "max_input_dB_SPL": 88.81806635308999,
+  "limiting_f_Hz": 175.78125,
+  "max_abs_dev_p50_dB": 2.424285235056714
+ },
+ {
+  "eq_transition_oct": 1.0,
+  "max_abs_dAC_dB": 0.013279876704068272,
+  "max_abs_dlevel_dB": 0.24274800691617393,
+  "max_abs_derr": 0.02331810638629417,
+  "level_200Hz_pa": 0.9666121255986432,
+  "dlevel_200Hz_dB": -0.052227059156170735,
+  "max_input_pa": 0.4710834525731684,
+  "max_input_dB_SPL": 87.441357073528,
+  "limiting_f_Hz": 164.0625,
+  "max_abs_dev_p50_dB": 2.4242856165240707
+ }
+]
