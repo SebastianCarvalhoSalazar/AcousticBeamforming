@@ -43,6 +43,7 @@ The original script is archived in [`legacy/`](legacy/README.md) (tag `v0-legacy
 - **Source design methods**: pressure matching (`pinv`, Tikhonov, and a robust design against source variability) and acoustic contrast control.
 - **Metrics**: acoustic contrast, reproduction error and array effort.
 - **Array design tool** (`design`, CLI `abf-design`): from a source bank and a JSON config (geometry, bright zone, target level, method), it writes per-driver complex voltage filters and the expected performance on simulated arrays not used in the design: contrast, achieved level, the gain needed to reach the target, and the voltage and cone excursion that gain requires. It warns about spatial aliasing, the far-field limit, and voltage or Xmax limits when given.
+- **Xmax and voltage as design constraints** (`"enforce_limits": true`): instead of only warning, each filter minimizes the same expected error with a per-driver amplitude bound, solved as a convex problem (accelerated projected gradient). It is checked against an independent optimizer and the optimality (KKT) conditions.
 
 Real loudspeaker sources come from AcousticSourceModeling through the file contract in [`docs/integracion.md`](docs/integracion.md).
 
@@ -51,6 +52,7 @@ python -m pip install -e ".[dev]"
 python -m pytest -q
 python experiments/variabilidad_ts.py     # writes results/
 abf-design examples/diseno_pc68.json -o results/diseno_pc68   # array design example
+abf-design examples/diseno_pc68_xmax.json -o results/diseno_pc68_xmax   # same, with Xmax enforced
 ```
 
 ## Results
@@ -62,6 +64,10 @@ abf-design examples/diseno_pc68.json -o results/diseno_pc68   # array design exa
 **Array design example** (`abf-design examples/diseno_pc68.json`): contrast of three methods with real (simulated) sources, the drive voltage per driver and the cone excursion needed to reach 1 Pa in the bright zone. Grey: above c/(2d), where spatial aliasing is possible.
 
 <img src="results/diseno_pc68/diseno.png" width="100%" alt="Array design example: contrast, voltage and excursion">
+
+**Xmax enforced in the design** (`abf-design examples/diseno_pc68_xmax.json`). Xmax = 1 mm is **hypothetical** (the Peerless TA6FD00-04 datasheet value; the PC68-4 Xmax is not verified). At 125 Hz the constrained design delivers about 3 times the level of the unconstrained filter scaled down to fit (+10 dB), with lower reproduction error and 0.6 dB less contrast. The 95th-percentile excursion on held-out arrays stays at Xmax.
+
+<img src="results/diseno_pc68_xmax/diseno.png" width="100%" alt="Design with Xmax enforced: contrast, achieved level and excursion">
 
 Main results with 16 simulated Dayton PC68-4 drivers (details in [`docs/auditoria.md`](docs/auditoria.md), in Spanish):
 

@@ -47,6 +47,12 @@ Objetivo del código original: p_t = 1 Pa en los receptores de la zona brillante
   - Receptores a menos de 10·max(a, ka²/2) de una fuente: el modelo de campo lejano del pistón no aplica.
   - Frecuencias por encima de c/(2d): aliasing espacial. En un arreglo lineal con separación d, el campo se submuestrea si d > λ/2 (criterio de Nyquist espacial).
   - Tensión o excursión por encima de los límites dados.
+- **Límites impuestos** (`enforce_limits`). En vez de advertir, el filtro resuelve
+
+  min E‖H diag(g) q − p_t‖² + λ‖q‖²  sujeto a  |q_i| ≤ q_max,
+
+  con q_max = min(V_lim·|U_nom|/vg, Xmax·ω·Sd/(√2·G95)). La cota de tensión es exacta, porque la tensión es el filtro: V_i = q_i·vg/U_nom. La de excursión vale para toda unidad cuya ganancia cumpla max_i |g_i| ≤ G95, donde G95 es el percentil 95 de max_i |g_i| sobre los arreglos de estimación; así se cumple en ~95 % de los arreglos. El objetivo es cuadrático y definido positivo, y cada restricción es un disco en el plano complejo: el problema es convexo y su mínimo es único. Se resuelve con FISTA (Beck y Teboulle, 2009): un paso de gradiente 2(Aq − b), con A y b los del PM robusto, seguido de la proyección sobre los discos, que recorta el módulo de cada q_i sin cambiar su fase. El paso es 1/λ_max(A). La parada exige que la proyección del paso de gradiente deje fijo el punto, que es la condición de optimalidad.
+- **Ganancia hasta el límite** (`at_limit`). Con cualquier límite dado, k = min(V_lim/max|V|, Xmax/x95) es la mayor ganancia que lo respeta, y k·mediana(nivel) el nivel que se lograría escalando el filtro.
 
 ## Referencias
 
@@ -54,3 +60,4 @@ Objetivo del código original: p_t = 1 Pa en los receptores de la zona brillante
 - J.-W. Choi y Y.-H. Kim, "Generation of an acoustically bright zone with an illuminated region using multiple sources", *J. Acoust. Soc. Am.*, 111(4), 1695–1700, 2002. https://doi.org/10.1121/1.1456926
 - F. Olivieri, F. Fazi, P. Nelson y S. Fontana, "Comparison of Strategies for Accurate Reproduction of a Target Signal with Compact Arrays of Loudspeakers for the Generation of Zones of Private Sound and Silence", *J. Audio Eng. Soc.*, 2016 (AES E-Library 18527). Es el artículo en el que se basa el código original. Propone PM ponderado (WPMM) y con restricción lineal (LCPMM), que aún no están implementados.
 - L. Kinsler et al., *Fundamentals of Acoustics*, 4.ª ed., Wiley, 2000.
+- A. Beck y M. Teboulle, "A Fast Iterative Shrinkage-Thresholding Algorithm for Linear Inverse Problems", *SIAM J. Imaging Sciences*, 2(1), 183–202, 2009. https://doi.org/10.1137/080716542

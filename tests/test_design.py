@@ -8,6 +8,10 @@ Lo que se verifica:
 5. Los conjuntos de estimación y evaluación están separados.
 6. Errores físicos: fuentes que no caben, receptores detrás de la pantalla, número de fuentes.
 7. La CLI escribe filtros, reporte y figura.
+8. Límites impuestos (``enforce_limits``): la tensión nunca supera el límite; la excursión del
+   percentil 95 en arreglos de evaluación queda en Xmax; donde las cotas no actúan el diseño no
+   cambia; y el diseño acotado mejora la alternativa de escalar el filtro sin restricción.
+   Los valores de Xmax de estas pruebas son hipotéticos: el del PC68-4 no está verificado.
 """
 
 import csv
@@ -152,3 +156,61 @@ def test_cli_writes_outputs(tmp_path):
     assert rep["source_model"]["sigma_rel"]["bl"] == pytest.approx(0.306)
     assert (tmp_path / "diseno.png").stat().st_size > 0
     assert design_from_config(json.loads(EXAMPLE.read_text()), EXAMPLE.parent).voltage.shape == d.voltage.shape
+
+
+# --- Límites impuestos ----------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def bounded(bank, geo):
+    return design_array(bank, geo, 1.0, "robust", n_estimation=40, limits={"xmax_m": 1e-3},
+                        enforce_limits=True)
+
+
+def test_enforced_xmax_holds_on_held_out_arrays(bounded):
+    active = [e for e in bounded.performance if e["bounded"]["active"]]
+    assert [e["f_Hz"] for e in active] == [125.0, 160.0, 200.0]
+    for e in bounded.performance:
+        # cota fijada con el p95 de los arreglos de estimación; se verifica en los de evaluación
+        assert e["excursion_peak_m"]["p95_max_unit"] <= 1e-3 * 1.02
+    assert all("limitado por Xmax" in w for w in bounded.warnings if "limitado" in w)
+    assert sum("limitado por Xmax" in w for w in bounded.warnings) == 3
+
+
+def test_enforced_design_unchanged_where_bounds_inactive(design, bounded):
+    for i, e in enumerate(bounded.performance):
+        if not e["bounded"]["active"]:
+            assert np.array_equal(bounded.q[i], design.q[i])
+
+
+def test_enforced_design_beats_scaling_on_held_out_arrays(bounded):
+    """Donde Xmax actúa, el diseño acotado da más nivel y menos error que escalar el filtro
+    robusto sin restricción hasta que quepa (mismo Xmax, arreglos no usados en el diseño)."""
+    for e in bounded.performance:
+        if e["bounded"]["active"]:
+            base = e["bounded"]["baseline_scaled"]
+            assert e["actual"]["err_all"]["p50"] < base["err_all"]["p50"]
+            assert e["actual"]["bright_rms_pa"]["p50"] >= base["bright_rms_pa"]["p50"] * (1 - 1e-9)
+    e125 = bounded.performance[0]
+    assert e125["actual"]["bright_rms_pa"]["p50"] > 3 * e125["bounded"]["baseline_scaled"]["bright_rms_pa"]["p50"]
+
+
+def test_enforced_voltage_limit_is_exact(bank, geo):
+    d = design_array(bank, geo, 1.0, "tikhonov", limits={"voltage_rms": 3.0}, enforce_limits=True)
+    assert np.abs(d.voltage).max() <= 3.0 * (1 + 1e-9)
+    assert any(e["bounded"]["active"] and e["bounded"]["binding"] == "voltage" for e in d.performance)
+
+
+def test_at_limit_respects_both_limits(bank, geo, design):
+    d = design_array(bank, geo, 1.0, "robust", limits={"voltage_rms": 2.0, "xmax_m": 1e-3})
+    for e in d.performance:
+        k = 10 ** (e["at_limit"]["gain_dB"] / 20)
+        assert k * e["voltage_max_rms"] <= 2.0 * (1 + 1e-9)
+        assert k * e["excursion_peak_m"]["p95_max_unit"] <= 1e-3 * (1 + 1e-9)
+        assert e["at_limit"]["bright_rms_pa_p50"] == pytest.approx(k * e["actual"]["bright_rms_pa"]["p50"])
+
+
+def test_enforce_limits_errors(bank, geo):
+    with pytest.raises(ValueError, match="necesita"):
+        design_array(bank, geo, 1.0, enforce_limits=True)
+    with pytest.raises(ValueError, match="robust y tikhonov"):
+        design_array(bank, geo, 1.0, "pinv", limits={"xmax_m": 1e-3}, enforce_limits=True)

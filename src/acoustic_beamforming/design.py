@@ -40,13 +40,28 @@ Configuración:
       "beta": 0.0,
       "n_estimation": 40,
       "compare": ["pinv", "tikhonov"],
-      "limits": {"voltage_rms": null, "xmax_m": null}
+      "limits": {"voltage_rms": null, "xmax_m": null},
+      "enforce_limits": false
     }
 
 ``sources`` y ``receivers`` también aceptan ``{"points": [[x, y, z], ...]}`` (m), y ``bright``
 acepta ``{"indices": [...]}``. Las fuentes están en una pantalla infinita en y = 0 y los
 receptores deben estar en y ≥ 0. Los límites son opcionales; sin ellos solo se informan los
 valores. ``target_pa`` es la presión RMS en la zona brillante.
+
+**Imponer los límites** (``"enforce_limits": true``, solo métodos ``robust`` y ``tikhonov``): en vez
+de diseñar sin restricción y advertir, cada filtro minimiza el mismo error esperado con una cota
+de amplitud por altavoz, |q_i| ≤ q_max (``solvers.pressure_matching_robust_bounded``):
+
+* tensión: |V_i| = |q_i|·vg/|U_nom| ≤ V_lim es exacta, porque la tensión es el filtro;
+* excursión: x_i = √2·|g_i q_i|/(ω·Sd) ≤ Xmax para toda unidad cuya ganancia cumpla
+  max_i |g_i| ≤ G95, el percentil 95 de max_i |g_i| sobre los arreglos de **estimación**. Así la
+  cota vale para ~95 % de los arreglos; el reporte da el percentil 95 real sobre los de evaluación.
+
+Cuando una cota está activa, el nivel logrado queda por debajo del objetivo: es el máximo que
+permiten los límites con el menor error esperado. ``baseline_scaled`` evalúa la alternativa simple
+(el filtro sin restricción, escalado hasta que quepa en las mismas cotas) para comparar.
+``at_limit`` (con cualquier límite dado) es la ganancia máxima que los respeta y el nivel que da.
 
 Uso: ``python -m acoustic_beamforming.design config.json [-o directorio]``
 """
@@ -67,7 +82,7 @@ from .geometry import Geometry, linear_array, semicircle
 from .metrics import acoustic_contrast_db, array_effort_db, reproduction_error
 from .propagation import baffled_piston
 from .solvers import (acoustic_contrast_control, pressure_matching_pinv, pressure_matching_robust,
-                      pressure_matching_tikhonov)
+                      pressure_matching_robust_bounded, pressure_matching_tikhonov)
 from .sources import SourceBank, load_source_bank
 
 METHODS = ("robust", "tikhonov", "pinv", "acc")
@@ -195,7 +210,8 @@ class ArrayDesign:
 
 def design_array(bank: SourceBank, geo: Geometry, target_pa: float, method: str = "robust",
                  beta: float = 0.0, n_estimation: int = 40, compare: tuple[str, ...] = (),
-                 limits: Mapping[str, float | None] | None = None) -> ArrayDesign:
+                 limits: Mapping[str, float | None] | None = None,
+                 enforce_limits: bool = False) -> ArrayDesign:
     if method not in METHODS or any(m not in METHODS for m in compare):
         raise ValueError(f"métodos válidos: {', '.join(METHODS)}")
     if target_pa <= 0:
@@ -207,8 +223,15 @@ def design_array(bank: SourceBank, geo: Geometry, target_pa: float, method: str 
     c, rho = float(air.get("c", 343.0)), float(air.get("rho", 1.21))
     warn, f_alias = _check_geometry(geo, bank, c)
     limits = dict(limits or {})
+    vlim, xlim = limits.get("voltage_rms"), limits.get("xmax_m")
+    if enforce_limits:
+        if vlim is None and xlim is None:
+            raise ValueError("enforce_limits necesita limits.voltage_rms o limits.xmax_m")
+        if method not in ("robust", "tikhonov"):
+            raise ValueError("enforce_limits solo está disponible para los métodos robust y tikhonov")
     est, ev = slice(0, n_estimation), slice(n_estimation, None)
     mu_f, var_f = bank.gain_statistics(est)
+    g95_f = np.percentile(np.abs(bank.gains[est]).max(axis=1), 95, axis=0)  # [n_f]
     gains = bank.gains[ev]
     p_t = target_pa * geo.target
     sd = np.pi * bank.radius**2
@@ -217,10 +240,27 @@ def design_array(bank: SourceBank, geo: Geometry, target_pa: float, method: str 
     perf, comp = [], {m: [] for m in compare}
     for i, f in enumerate(bank.f):
         H = baffled_piston(geo.sources, geo.receivers, f, bank.radius, c=c, rho=rho)
+        w = 2 * np.pi * f
         q = _solve(method, H, geo, p_t, mu_f[i], float(var_f[i]), beta)
+        bound = None
+        if enforce_limits:
+            caps = {}
+            if xlim is not None:
+                caps["xmax"] = xlim * w * sd / (np.sqrt(2) * g95_f[i])
+            if vlim is not None:
+                caps["voltage"] = vlim * abs(bank.u_nominal[i]) / bank.vg
+            q_max = min(caps.values())
+            mu, var, b = ((mu_f[i], float(var_f[i]), beta) if method == "robust"
+                          else (1.0, 0.0, beta if beta > 0 else 1e-3))
+            q_free = q
+            q = pressure_matching_robust_bounded(H, p_t, mu, var, q_max, b)
+            active = bool(np.any(np.abs(q) >= q_max * (1 - 1e-6)))
+            scaled = q_free * min(1.0, q_max / np.abs(q_free).max())
+            bound = {"q_max_m3s": float(q_max), "binding": min(caps, key=caps.get), "active": active,
+                     "g95_max_unit": float(g95_f[i]),
+                     "baseline_scaled": _evaluate(scaled, H, geo, p_t, gains[:, :, i])["actual"]}
         Q[i] = q
         e = _evaluate(q, H, geo, p_t, gains[:, :, i])
-        w = 2 * np.pi * f
         x = np.sqrt(2) * np.abs(gains[:, :, i] * q) / (w * sd)  # [n_eval, n_s]
         v = q * bank.vg / bank.u_nominal[i]
         x95 = float(np.percentile(x.max(axis=1), 95))
@@ -232,26 +272,47 @@ def design_array(bank: SourceBank, geo: Geometry, target_pa: float, method: str 
                   "at_target": {"gain_dB": float(20 * np.log10(k_t)),
                                 "voltage_max_rms": float(k_t * np.abs(v).max()),
                                 "excursion_p95_max_unit_m": float(k_t * x95)}})
+        if vlim is not None or xlim is not None:
+            ks = []
+            if vlim is not None:
+                ks.append(vlim / np.abs(v).max())
+            if xlim is not None:
+                ks.append(xlim / x95)
+            k_l = min(ks)
+            e["at_limit"] = {"gain_dB": float(20 * np.log10(k_l)),
+                             "bright_rms_pa_p50": float(k_l * e["actual"]["bright_rms_pa"]["p50"])}
+        if bound is not None:
+            e["bounded"] = bound
         perf.append(e)
         for m in compare:
             comp[m].append({"f_Hz": float(f), **_evaluate(_solve(m, H, geo, p_t, mu_f[i], float(var_f[i]), beta),
                                                          H, geo, p_t, gains[:, :, i])})
     V = Q * bank.vg / bank.u_nominal[:, None]
-    vlim, xlim = limits.get("voltage_rms"), limits.get("xmax_m")
     for e in perf:
         t = e["at_target"]
+        if enforce_limits:
+            if e["bounded"]["active"]:
+                lim = "Xmax" if e["bounded"]["binding"] == "xmax" else "la tensión máxima"
+                warn.append(f"{e['f_Hz']:g} Hz: limitado por {lim}; nivel logrado (mediana) "
+                            f"{e['actual']['bright_rms_pa']['p50']:.3g} Pa de {target_pa:g} Pa")
+            continue
         if vlim is not None and t["voltage_max_rms"] > vlim:
             warn.append(f"{e['f_Hz']:g} Hz: tensión para el objetivo {t['voltage_max_rms']:.2f} V > límite {vlim} V")
         if xlim is not None and t["excursion_p95_max_unit_m"] > xlim:
             warn.append(f"{e['f_Hz']:g} Hz: excursión para el objetivo (p95) "
                         f"{1000 * t['excursion_p95_max_unit_m']:.2f} mm > Xmax {1000 * xlim:.2f} mm")
-    if vlim is None or xlim is None:
+    if vlim is None and xlim is None:
         warn.append("sin límites de tensión o de Xmax: no se verifica si los filtros son realizables")
+    elif vlim is None:
+        warn.append("sin límite de tensión: no se verifica la tensión de los filtros")
+    elif xlim is None:
+        warn.append("sin Xmax: no se verifica la excursión de los filtros")
     meta = bank.metadata
     report = {
         "method": method, "beta": beta, "target_pa": target_pa, "n_estimation": n_estimation,
         "n_evaluation": n_arrays - n_estimation, "vg": bank.vg, "radius_m": bank.radius,
         "air": {"c": c, "rho": rho}, "f_Hz": bank.f.tolist(), "limits": {"voltage_rms": vlim, "xmax_m": xlim},
+        "enforce_limits": enforce_limits,
         "f_spatial_alias_Hz": f_alias,
         "geometry": {"sources": geo.sources.tolist(), "receivers": geo.receivers.tolist(),
                      "bright": np.flatnonzero(geo.bright).tolist()},
@@ -272,8 +333,11 @@ def design_from_config(config: Mapping[str, Any], base_dir: str | Path = ".") ->
     geo = geometry_from_config(config["geometry"])
     d = design_array(bank, geo, float(config["target_pa"]), config.get("method", "robust"),
                      float(config.get("beta", 0.0)), int(config.get("n_estimation", 40)),
-                     tuple(config.get("compare", ())), config.get("limits"))
+                     tuple(config.get("compare", ())), config.get("limits"),
+                     bool(config.get("enforce_limits", False)))
     d.report["bank"] = str(config["bank"])
+    if "note" in config:
+        d.report["note"] = str(config["note"])
     return d
 
 
@@ -294,25 +358,38 @@ def plot(design: ArrayDesign, path: str | Path) -> None:
         hi = [e["actual"]["AC_dB"]["p95"] for e in perf]
         axes[0].semilogx(f, med, color=colors[m], lw=2, label=labels[m])
         axes[0].fill_between(f, lo, hi, color=colors[m], alpha=0.15, lw=0)
+    if design.report.get("enforce_limits"):
+        axes[0].semilogx(f, [e["bounded"]["baseline_scaled"]["AC_dB"]["p50"] for e in design.performance],
+                         color="#999999", lw=1.5, ls="--", label="filtro sin límites, escalado")
     axes[0].set_ylabel("Contraste acústico [dB]")
     axes[0].legend(frameon=False, fontsize=8)
     v = np.abs(design.voltage)
-    vt = [e["at_target"]["voltage_max_rms"] for e in design.performance]
-    axes[1].semilogx(f, vt, color="#333333", lw=2, label="máxima, nivel objetivo")
-    axes[1].semilogx(f, v.max(axis=1), color="#999999", lw=1.5, ls="--", label="máxima, filtro diseñado")
     vlim = (design.report.get("limits") or {}).get("voltage_rms")
-    if vlim:
-        axes[1].axhline(vlim, color="#c0392b", lw=1, ls="--", label="límite")
-    axes[1].set_ylabel("Tensión por altavoz [V RMS]")
+    xmax = (design.report.get("limits") or {}).get("xmax_m")
+    if design.report.get("enforce_limits"):
+        lv = [e["actual"]["bright_rms_pa"]["p50"] for e in design.performance]
+        lb = [e["bounded"]["baseline_scaled"]["bright_rms_pa"]["p50"] for e in design.performance]
+        axes[1].semilogx(f, lv, color="#333333", lw=2, label="diseño con límites impuestos")
+        axes[1].semilogx(f, lb, color="#999999", lw=1.5, ls="--", label="filtro sin límites, escalado")
+        axes[1].axhline(design.report["target_pa"], color="#666666", lw=1, ls=":", label="objetivo")
+        axes[1].set_ylabel("Nivel logrado, mediana [Pa RMS]")
+        x = [1000 * e["excursion_peak_m"]["p95_max_unit"] for e in design.performance]
+        axes[2].set_ylabel("Excursión pico del filtro, p95 [mm]")
+    else:
+        vt = [e["at_target"]["voltage_max_rms"] for e in design.performance]
+        axes[1].semilogx(f, vt, color="#333333", lw=2, label="máxima, nivel objetivo")
+        axes[1].semilogx(f, v.max(axis=1), color="#999999", lw=1.5, ls="--", label="máxima, filtro diseñado")
+        if vlim:
+            axes[1].axhline(vlim, color="#c0392b", lw=1, ls="--", label="límite")
+        axes[1].set_ylabel("Tensión por altavoz [V RMS]")
+        x = [1000 * e["at_target"]["excursion_p95_max_unit_m"] for e in design.performance]
+        axes[2].set_ylabel("Excursión pico al nivel objetivo, p95 [mm]")
     axes[1].set_yscale("log")
     axes[1].legend(frameon=False, fontsize=8)
-    x = [1000 * e["at_target"]["excursion_p95_max_unit_m"] for e in design.performance]
     axes[2].semilogx(f, x, color="#333333", lw=2)
-    xmax = (design.report.get("limits") or {}).get("xmax_m")
     if xmax:
         axes[2].axhline(1000 * xmax, color="#c0392b", lw=1, ls="--", label="Xmax")
         axes[2].legend(frameon=False, fontsize=8)
-    axes[2].set_ylabel("Excursión pico al nivel objetivo, p95 [mm]")
     axes[2].set_yscale("log")
     fa = design.report.get("f_spatial_alias_Hz")
     for ax in axes[1:]:
@@ -352,13 +429,22 @@ def main(argv: list[str] | None = None) -> ArrayDesign:
     d.save(out)
     if not args.no_plot:
         plot(d, out / "diseno.png")
-    print(f"{out}: {d.f.size} frecuencias, {d.voltage.shape[1]} fuentes, método {d.report['method']}")
+    print(f"{out}: {d.f.size} frecuencias, {d.voltage.shape[1]} fuentes, método {d.report['method']}"
+          + (" (límites impuestos)" if d.report.get("enforce_limits") else ""))
     for e in d.performance:
         a = e["actual"]["AC_dB"]
-        print(f"  {e['f_Hz']:>7g} Hz  AC {a['p5']:5.1f} / {a['p50']:5.1f} / {a['p95']:5.1f} dB   "
-              f"nivel {e['actual']['bright_rms_pa']['p50']:5.2f} Pa   para el objetivo: "
-              f"{e['at_target']['gain_dB']:+5.1f} dB, Vmax {e['at_target']['voltage_max_rms']:7.3g} V, "
-              f"x95 {1000 * e['at_target']['excursion_p95_max_unit_m']:7.3g} mm")
+        head = (f"  {e['f_Hz']:>7g} Hz  AC {a['p5']:5.1f} / {a['p50']:5.1f} / {a['p95']:5.1f} dB   "
+                f"nivel {e['actual']['bright_rms_pa']['p50']:5.2f} Pa   ")
+        if d.report.get("enforce_limits"):
+            b = e["bounded"]
+            print(head + f"filtro: Vmax {e['voltage_max_rms']:7.3g} V, x95 "
+                  f"{1000 * e['excursion_peak_m']['p95_max_unit']:7.3g} mm"
+                  + (f"   limitado ({b['binding']}); escalado sin límites: "
+                     f"{b['baseline_scaled']['bright_rms_pa']['p50']:.2f} Pa" if b["active"] else ""))
+        else:
+            print(head + f"para el objetivo: {e['at_target']['gain_dB']:+5.1f} dB, "
+                  f"Vmax {e['at_target']['voltage_max_rms']:7.3g} V, "
+                  f"x95 {1000 * e['at_target']['excursion_p95_max_unit_m']:7.3g} mm")
     for w in d.warnings:
         print(f"  ⚠ {w}")
     return d

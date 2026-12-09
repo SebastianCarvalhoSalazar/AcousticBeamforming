@@ -32,6 +32,7 @@
   "voltage_rms": null,
   "xmax_m": null
  },
+ "enforce_limits": false,
  "f_spatial_alias_Hz": 1928.2695375107078,
  "geometry": {
   "sources": [

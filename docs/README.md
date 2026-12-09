@@ -20,3 +20,5 @@
 | Tabla de contraste a 1 kHz | `experiments/variabilidad_ts.py` | `tests/test_docs_consistency.py` | `results/variabilidad_ts.json` |
 | La herramienta de diseño reproduce el experimento de variabilidad | `design.design_array` | `tests/test_design.py::test_matches_validated_experiment` | — |
 | Ejemplo de diseño: nivel logrado, ganancia, tensión y excursión para el objetivo | `examples/diseno_pc68.json` | `tests/test_docs_consistency.py` | `results/diseno_pc68/diseno.json` |
+| El diseño con límites impuestos es el óptimo (SLSQP, KKT) y mejora escalar el filtro | `solvers.pressure_matching_robust_bounded` | `tests/test_solvers.py` | — |
+| Ejemplo con Xmax impuesto (hipotético, 1 mm): nivel, contraste y error frente al filtro escalado | `examples/diseno_pc68_xmax.json` | `tests/test_design.py`, `tests/test_docs_consistency.py` | `results/diseno_pc68_xmax/diseno.json` |
