@@ -145,6 +145,20 @@ def fir_response(h: NDArray, f: NDArray, fs: float) -> NDArray[np.complex128]:
     return np.exp(-2j * np.pi * np.outer(f, n) / fs) @ h
 
 
+def energy_window(h: NDArray, fs: float, frac: float = 0.999) -> tuple[float, float, float]:
+    """Ventana simétrica alrededor del centro (latencia N/2), en ms enteros, con al menos ``frac``
+    de la energía de todos los coeficientes: (t0_ms, t1_ms, fracción contenida)."""
+    t = 1000 * np.arange(h.shape[0]) / fs
+    tc = 1000 * (h.shape[0] // 2) / fs
+    e = np.sum(np.abs(h) ** 2, axis=1)
+    total = e.sum()
+    for half in range(1, int(np.ceil(t[-1] - tc)) + 2):
+        m = np.abs(t - tc) <= half
+        if e[m].sum() >= frac * total:
+            break
+    return max(tc - half, 0.0), min(tc + half, t[-1]), float(e[m].sum() / total)
+
+
 def _pct(x) -> dict:
     return {f"p{p}": float(np.percentile(x, p)) for p in (5, 50, 95)}
 
@@ -343,11 +357,22 @@ def plot(d: FIRDesign, path: str | Path) -> None:
     e0, e1, e2, e3 = r["fir"]["edges_Hz"]
     fig, ax = plt.subplots(2, 2, figsize=(12, 7))
     t = 1000 * np.arange(d.h.shape[0]) / d.spec.fs
-    ax[0, 0].plot(t, d.h, lw=0.6)
+    # color = posición del altavoz en el arreglo (jet, como las figuras de la tesis), con barra de color
+    n_src = d.h.shape[1]
+    cmap = plt.get_cmap("jet")
+    for j in range(n_src):
+        ax[0, 0].plot(t, d.h[:, j], lw=0.7, alpha=0.8, color=cmap(j / max(n_src - 1, 1)))
+    t0, t1, ein = energy_window(d.h, d.spec.fs)
+    ax[0, 0].set_xlim(t0, t1)
+    sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(1, n_src))
+    cb = fig.colorbar(sm, ax=ax[0, 0], pad=0.01, fraction=0.04)
+    cb.set_label("altavoz (posición en el arreglo)", fontsize=8)
+    cb.set_ticks([1, (n_src + 1) // 2, n_src])
     ax[0, 0].set_xlabel("Tiempo [ms]")
     ax[0, 0].set_ylabel("h [V/Pa]")
-    ax[0, 0].set_title(f"Coeficientes ({d.h.shape[1]} altavoces, {d.spec.taps} coef., "
-                       f"latencia {r['fir']['latency_ms']:.1f} ms)", fontsize=10)
+    ax[0, 0].set_title(f"Coeficientes ({d.h.shape[1]} altavoces, {d.spec.taps} coef., latencia "
+                       f"{r['fir']['latency_ms']:.1f} ms); ventana con el {100 * ein:.1f} % de la energía",
+                       fontsize=10)
     ib = [b for b in r["bins"] if "actual" in b and e1 <= b["f_Hz"] <= e2]
     fb = [b["f_Hz"] for b in ib]
     for k, (key, lab) in enumerate((("AC_dB", "Contraste acústico [dB]"), ("bright_rms_pa", "Nivel en la zona brillante, mediana [Pa]"))):

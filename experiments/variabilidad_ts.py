@@ -150,7 +150,8 @@ def plot(results: dict, path: Path) -> None:
     for ax in axes[1]:
         ax.set_ylim(-15, 15)
         ax.text(0.03, 0.95, "PM (pinv) fuera de escala por debajo de 1,6 kHz (hasta +240 dB)",
-                transform=ax.transAxes, fontsize=7, color="#666666", va="top")
+                transform=ax.transAxes, fontsize=7, color="#666666", va="top", zorder=5,
+                bbox=dict(facecolor="white", edgecolor="none", alpha=0.9, pad=1.5))
     for ax in axes.flat:
         ax.xaxis.set_major_locator(FixedLocator([125, 250, 500, 1000, 2000, 4000]))
         ax.set_xticklabels(["125", "250", "500", "1k", "2k", "4k"])

@@ -19,7 +19,8 @@ import numpy as np
 import pytest
 
 from acoustic_beamforming.design import geometry_from_config
-from acoustic_beamforming.fir import (FIRSpec, design_fir, fft_size, fir_from_response, fir_response, main)
+from acoustic_beamforming.fir import (FIRSpec, design_fir, energy_window, fft_size, fir_from_response, fir_response,
+                                      main)
 from acoustic_beamforming.sources import SourceBank, load_source_bank
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,3 +130,18 @@ def test_cli_writes_coefficients_report_and_figure(tmp_path):
     rows = (tmp_path / "fir.csv").read_text(encoding="utf-8").splitlines()
     assert len(rows) == 1 + 2048 and rows[0].startswith("n,t_ms,h0_V_por_Pa")
     assert np.isclose(float(rows[1025].split(",")[2]), d.h[1024, 0], rtol=1e-8)
+
+
+def test_energy_window_contains_requested_energy():
+    """La ventana de la figura de coeficientes contiene ≥ 99,9 % de la energía, centrada en la latencia."""
+    fs, n = 48000.0, 2048
+    rng = np.random.default_rng(0)
+    t = np.arange(n) - n // 2
+    h = np.exp(-np.abs(t) / 40.0)[:, None] * rng.standard_normal((n, 3))
+    t0, t1, frac = energy_window(h, fs)
+    tc = 1000 * (n // 2) / fs
+    assert frac >= 0.999
+    assert t0 < tc < t1 and abs((tc - t0) - (t1 - tc)) < 1e-9
+    tm = 1000 * np.arange(n) / fs
+    m = (tm >= t0) & (tm <= t1)
+    assert np.sum(h[m] ** 2) / np.sum(h ** 2) == pytest.approx(frac)
