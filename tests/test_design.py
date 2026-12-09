@@ -11,7 +11,8 @@ Lo que se verifica:
 8. Límites impuestos (``enforce_limits``): la tensión nunca supera el límite; la excursión del
    percentil 95 en arreglos de evaluación queda en Xmax; donde las cotas no actúan el diseño no
    cambia; y el diseño acotado mejora la alternativa de escalar el filtro sin restricción.
-   Los valores de Xmax de estas pruebas son hipotéticos: el del PC68-4 no está verificado.
+   Estas pruebas usan Xmax = 1 mm, un valor de prueba para que la cota actúe en tres bandas; el del
+   PC68-4 según su ficha técnica es 2,0 mm (examples/diseno_pc68_xmax.json).
 """
 
 import csv

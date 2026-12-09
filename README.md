@@ -65,7 +65,7 @@ abf-design examples/diseno_pc68_xmax.json -o results/diseno_pc68_xmax   # same, 
 
 <img src="results/diseno_pc68/diseno.png" width="100%" alt="Array design example: contrast, voltage and excursion">
 
-**Xmax enforced in the design** (`abf-design examples/diseno_pc68_xmax.json`). Xmax = 1 mm is **hypothetical** (the Peerless TA6FD00-04 datasheet value; the PC68-4 Xmax is not verified). At 125 Hz the constrained design delivers about 3 times the level of the unconstrained filter scaled down to fit (+10 dB), with lower reproduction error and 0.6 dB less contrast. The 95th-percentile excursion on held-out arrays stays at Xmax.
+**Xmax enforced in the design** (`abf-design examples/diseno_pc68_xmax.json`). Xmax = 2.0 mm, from the [PC68-4 manufacturer spec sheet](https://www.parts-express.com/pedocs/specs/295-150--dayton-audio-pc68-4-specifications.pdf) (not measured on the project's units). Only 125 Hz is limited: the unconstrained filter would reach 3.35 mm there. The constrained design delivers 1.7 times the level of that filter scaled down to fit (+4.8 dB), with lower reproduction error and 0.2 dB less contrast. The 95th-percentile excursion on held-out arrays stays at Xmax.
 
 <img src="results/diseno_pc68_xmax/diseno.png" width="100%" alt="Design with Xmax enforced: contrast, achieved level and excursion">
 
