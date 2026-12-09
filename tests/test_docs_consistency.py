@@ -272,3 +272,31 @@ def test_sigma_bl_mismatch_regenerates_and_matches_audit(tmp_path):
                 f"+{_es(ref['worst_regret_pct']['pc68_sigma_bl_020'][i2k], 1)} %"]
     missing = [e for e in expected if e not in text]
     assert not missing, missing
+
+
+def test_v4_drivers_regenerate_and_match_audit(tmp_path):
+    import math
+
+    spec = importlib.util.spec_from_file_location("altavoces_v4", ROOT / "experiments" / "altavoces_v4.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    new = mod.main(tmp_path / "v4.json")
+    ref = json.loads((ROOT / "results" / "altavoces_v4.json").read_text())
+    _close_design(new, ref, 1e-6, "altavoces_v4")
+    r = ref["drivers"]
+    assert "skipped" in r["dayton_ps95_8_sigma_bl_306"]["designs"]["0.089"]
+    text = (ROOT / "docs" / "auditoria.md").read_text()
+    f = r["pc68_sigma_bl_306"]["f_Hz"]
+    i160, i1k = f.index(160.0), f.index(1000.0)
+    names = ("pc68_sigma_bl_306", "dayton_pc68_4_sigma_bl_306", "dayton_pc83_4_sigma_bl_306", "dayton_ps95_8_sigma_bl_306")
+    d = {n: r[n]["designs"]["0.100"] for n in names}
+    row_ac = " | ".join(f"{_es(d[n]['contrast_1k_dB'], 2)} dB" for n in names)
+    row_v = " | ".join(f"{_es(d[n]['at_target_voltage_rms'][i1k], 2)} V" for n in names)
+    assert f"| Contraste a 1 kHz | {row_ac} |" in text
+    assert f"| Tensión para 1 Pa a 1 kHz | {row_v} |" in text
+    base = d["dayton_pc68_4_sigma_bl_306"]["level_at_xmax_p50_pa"][i160]
+    for n in names[2:]:
+        lv = d[n]["level_at_xmax_p50_pa"][i160]
+        assert f"{_es(lv, 3)} Pa (+{_es(20 * math.log10(lv / base), 2)} dB)" in text, n
+    acs = [d[n]["contrast_1k_dB"] for n in names]
+    assert max(acs) - min(acs) <= 0.02

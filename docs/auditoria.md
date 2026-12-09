@@ -224,6 +224,27 @@ Desde 250 Hz el límite lo pone la parte sin ecualizar, cerca de la resonancia: 
 - **Variación entre unidades.** La ecualización corrige la mediana. La dispersión entre unidades (p5–p95 de hasta 3,8 dB) no se corrige con una ganancia común.
 - **Datos de entrada.** Se calcula con arreglos simulados en campo libre. En una instalación real habría que calcularla con la respuesta medida en sitio.
 
+## 2f. Diseño con otros altavoces (verificación V4 de AcousticSourceModeling)
+
+**Pregunta.** ¿Cuánto depende el diseño del altavoz elegido? AcousticSourceModeling ajustó el modelo TS + LR2 a las impedancias que publica Dayton Audio para el PC68-4, el PC83-4 y el PS95-8 (verificación V2, error relativo RMS de |Z| < 5 %) y generó un banco para cada uno con los mismos σ (tesis, sin verificar) y la misma semilla (`experiments/bancos_v4.py` de ese repositorio).
+
+**Método.** `experiments/altavoces_v4.py` → `results/altavoces_v4.json`. El diseño de `examples/diseno_pc68_xmax.json` (PM robusto, objetivo 1 Pa, 16 fuentes) con el Xmax de la ficha de cada altavoz impuesto: 2,0, 2,0 y 2,5 mm, sin criterio de distorsión declarado. Dos separaciones, según el tamaño exterior que dan los dibujos de las fichas: 89 mm, la del proyecto, donde caben el PC68-4 (68 mm) y el PC83-4 (83 mm), y 100 mm, donde cabe también el PS95-8 (Ø 98,2 mm). Se incluye el PC68-4 medido por el proyecto (banco `pc68_sigma_bl_306`).
+
+**Resultados con d = 100 mm** (mediana sobre los 80 arreglos de evaluación):
+
+| | PC68-4 (REW, proyecto) | PC68-4 (Dayton) | PC83-4 | PS95-8 |
+|---|---|---|---|---|
+| Contraste a 1 kHz | 16,42 dB | 16,42 dB | 16,43 dB | 16,42 dB |
+| Nivel máximo antes de Xmax a 160 Hz | 0,325 Pa | 0,314 Pa | 0,523 Pa (+4,42 dB) | 0,594 Pa (+5,53 dB) |
+| Tensión para 1 Pa a 1 kHz | 2,72 V | 2,05 V | 1,94 V | 2,24 V |
+
+Lectura, condicionada a los σ supuestos y al modelo sin acoplamiento mutuo:
+
+1. **El contraste no depende del altavoz, sino de la geometría.** Con la misma separación, los cuatro bancos dan el mismo contraste a 0,02 dB de diferencia a 1 kHz. Pasar de 89 a 100 mm lo sube de 15,51 a 16,42 dB (PC68-4, Dayton), pero baja el límite de aliasing espacial de 1928 a 1716 Hz. Que el contraste coincida es en parte una consecuencia del supuesto: los cuatro bancos tienen los mismos σ relativos.
+2. **El altavoz más grande da más nivel en graves.** A 160 Hz, el nivel máximo que permite Xmax es 4,42 dB mayor con el PC83-4 y 5,53 dB mayor con el PS95-8 que con el PC68-4. A 125 Hz ninguno llega cerca de 1 Pa: con el filtro escalado hasta el objetivo, la excursión sería de 7,5 a 9,5 mm, frente a 2–2,5 mm de Xmax.
+3. **El tamaño fija la geometría.** El PS95-8 no cabe con 89 mm. Ganar nivel en graves con un altavoz mayor obliga a separar más las fuentes y a aceptar aliasing desde una frecuencia más baja.
+4. **Las dos unidades del PC68-4 difieren en sensibilidad, no en contraste.** La medida por el proyecto necesita 2,47 dB más tensión a 1 kHz que la de Dayton. Es lo que da el cociente de sensibilidades Bl/(Re·Mms) de los dos ajustes (1,33): la unidad del proyecto tiene Re y Mms mayores (4,88 frente a 4,01 Ω; 2,23 frente a 1,86 g), compensados en parte por un Bl mayor (2,58 frente a 2,35 T·m, fijado en cada caso por su propio método). La causa de la diferencia de Re no se ha atribuido (AcousticSourceModeling, V2).
+
 ## 3. Limitaciones y supuestos
 
 - Los σ de la tesis (incluido σ_Bl = 30,6 %) no están verificados contra Laurin y Reichard (2008); ver AcousticSourceModeling, `docs/auditoria.md`, bloqueo B2. Por eso los resultados se dan como barrido de σ_Bl.
