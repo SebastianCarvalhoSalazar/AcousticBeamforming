@@ -74,10 +74,35 @@ Las fórmulas están en `fisica.md` §4.
 Hallazgos que el experimento del §2 no mostraba:
 
 1. **El diseño regularizado no alcanza el nivel pedido.** A 1 kHz el PM robusto logra una mediana de 0,75 Pa, y Tikhonov β = 10⁻³ logra 0,83 Pa. A 125 Hz el robusto se queda en 0,22 Pa. El objetivo 1/0 penaliza la presión en la zona oscura y la regularización limita el esfuerzo, así que el mínimo queda por debajo del nivel pedido. Como el modelo es lineal, escalar los filtros recupera el nivel sin cambiar el contraste. Por eso la herramienta informa esa ganancia y lo que cuesta en tensión y excursión.
-2. **A baja frecuencia, el límite de este arreglo es la excursión, no el algoritmo.** Para 1 Pa a 125 Hz, la excursión pico del percentil 95 sería de 15,6 mm. El modelo de Thiele–Small supone una excursión pequeña frente a Xmax. El Xmax del PC68-4 no está en los datos del proyecto, así que la herramienta no puede decidir si ese diseño es realizable. Lo informa y lo verifica cuando se le da el límite (`limits.xmax_m`).
+2. **A baja frecuencia, el límite de este arreglo es la excursión, no el algoritmo.** Para 1 Pa a 125 Hz, la excursión pico del percentil 95 sería de 15,6 mm. El modelo de Thiele–Small supone una excursión pequeña frente a Xmax. El Xmax del PC68-4 no está en los datos del proyecto, así que la herramienta no puede decidir si ese diseño es realizable. Lo informa y lo verifica cuando se le da el límite (`limits.xmax_m`), y puede imponerlo en el diseño (§2c).
 3. **Con fuentes reales, `pinv` es además inestable en nivel.** A 1 kHz la mediana del nivel en la zona brillante es de 737 Pa, frente a 1 Pa pedido.
 
 Todo esto son simulaciones con σ sin verificar (B2 de AcousticSourceModeling) y sin acoplamiento mutuo.
+
+## 2c. Xmax y tensión máxima como restricciones del diseño (`enforce_limits`)
+
+**Problema.** La herramienta del §2b diseña sin restricción y luego advierte si la excursión o la tensión pasan el límite. Eso no dice qué hacer cuando lo pasan. La salida inmediata es escalar el filtro hasta que quepa, pero así se pierde nivel en todas las fuentes por igual, aunque solo una esté en el límite.
+
+**Solución.** Con `"enforce_limits": true`, cada filtro minimiza el mismo error esperado del PM robusto (o el de Tikhonov) con una cota de amplitud por altavoz, |q_i| ≤ q_max (`solvers.pressure_matching_robust_bounded`). Es un problema convexo y se resuelve por gradiente proyectado acelerado. Las fórmulas de las cotas están en `fisica.md` §4.
+
+**Verificación** (`tests/test_solvers.py`, `tests/test_design.py`):
+
+- El óptimo coincide con un optimizador independiente (SLSQP de SciPy, en variables reales) y cumple las condiciones de Karush–Kuhn–Tucker.
+- Con las cotas inactivas, el filtro es idéntico al del diseño sin restricción.
+- Con la cota activa, su error esperado es menor o igual que el del filtro escalado, para cuatro niveles de cota.
+- La tensión nunca supera el límite. La excursión del percentil 95, medida en los arreglos de evaluación, queda en Xmax: la cota se fija con los arreglos de estimación.
+
+**Ejemplo** (`examples/diseno_pc68_xmax.json` → `results/diseno_pc68_xmax/`). Mismo arreglo y banco que el §2b, objetivo de 1 Pa. **Xmax = 1 mm es hipotético**: es el del Peerless TA6FD00-04 (datasheet, AcousticSourceModeling `docs/datos.md`), un altavoz de la misma clase. El Xmax del PC68-4 no está verificado: un buscador web lo da como 2,0 mm, pero la ficha oficial no se pudo leer desde este entorno.
+
+Frecuencias donde la cota actúa (medianas sobre 80 arreglos de evaluación; "escalado": filtro robusto sin restricción, escalado hasta cumplir la misma cota):
+
+| f [Hz] | Nivel, acotado [Pa] | Nivel, escalado [Pa] | Contraste, acotado [dB] | Contraste, escalado [dB] | Error, acotado | Error, escalado | Excursión p95, acotado [mm] |
+|---|---|---|---|---|---|---|---|
+| 125 | 0,189 | 0,060 | 4,7 | 5,3 | 0,799 | 0,896 | 0,99 |
+| 160 | 0,237 | 0,140 | 5,9 | 6,1 | 0,754 | 0,800 | 0,97 |
+| 200 | 0,291 | 0,291 | 6,9 | 6,9 | 0,706 | 0,706 | 0,92 |
+
+**Hallazgo.** A 125 Hz el diseño acotado da 3,1 veces más nivel que escalar el filtro (+10 dB) con menos error, a cambio de 0,6 dB de contraste. A 200 Hz la cota apenas actúa y los dos coinciden. Por encima de 200 Hz este Xmax no limita. Ninguno de los dos llega a 1 Pa a baja frecuencia: con este Xmax, el arreglo no puede dar ese nivel ahí.
 
 ## 3. Limitaciones y supuestos
 

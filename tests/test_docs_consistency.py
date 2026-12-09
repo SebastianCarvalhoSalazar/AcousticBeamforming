@@ -146,3 +146,37 @@ def test_design_audit_numbers_match_results():
                  f"{d['n_evaluation']} arreglos de evaluación"]
     missing = [x for x in expected if x not in text]
     assert not missing, f"auditoria.md no cita estos valores de results/diseno_pc68: {missing}"
+
+
+def test_design_xmax_example_regenerates(tmp_path):
+    """results/diseno_pc68_xmax (Xmax hipotético de 1 mm, límites impuestos) se regenera con la CLI."""
+    from acoustic_beamforming.design import main
+
+    main([str(ROOT / "examples" / "diseno_pc68_xmax.json"), "-o", str(tmp_path), "--no-plot"])
+    new = json.loads((tmp_path / "diseno.json").read_text(encoding="utf-8"))
+    ref = json.loads((ROOT / "results" / "diseno_pc68_xmax" / "diseno.json").read_text(encoding="utf-8"))
+    assert "HIPOTÉTICO" in ref["note"]
+    loose = [max(RTOL, 10 * e["cond_H"] * EPS) for e in ref["performance"]]
+    for i, (n, r) in enumerate(zip(new["performance"], ref["performance"])):
+        _close_design({x: y for x, y in n.items() if x != "cond_H"},
+                      {x: y for x, y in r.items() if x != "cond_H"}, RTOL, f"performance[{i}]")
+        assert math.isclose(n["cond_H"], r["cond_H"], rel_tol=loose[i])
+    for k in ref:
+        if k != "performance":
+            _close_design(new[k], ref[k], RTOL, k)
+
+
+def test_xmax_audit_numbers_match_results():
+    text = (ROOT / "docs" / "auditoria.md").read_text().replace("**", "")
+    d = json.loads((ROOT / "results" / "diseno_pc68_xmax" / "diseno.json").read_text(encoding="utf-8"))
+    expected = []
+    for e in d["performance"]:
+        if e["bounded"]["active"]:
+            b = e["bounded"]["baseline_scaled"]
+            expected.append(f"| {e['f_Hz']:g} | {_es(e['actual']['bright_rms_pa']['p50'], 3)} | "
+                            f"{_es(b['bright_rms_pa']['p50'], 3)} | {_es(e['actual']['AC_dB']['p50'])} | "
+                            f"{_es(b['AC_dB']['p50'])} | {_es(e['actual']['err_all']['p50'], 3)} | "
+                            f"{_es(b['err_all']['p50'], 3)} | {_es(1000 * e['excursion_peak_m']['p95_max_unit'], 2)} |")
+    assert len(expected) == 3
+    missing = [e for e in expected if e not in text]
+    assert not missing, f"auditoria.md no cita estos valores de results/diseno_pc68_xmax: {missing}"
