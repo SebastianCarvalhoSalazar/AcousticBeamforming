@@ -356,11 +356,15 @@ def plot(d: FIRDesign, path: str | Path) -> None:
         if k == 0:
             a.fill_between(fb, [b["actual"][key]["p5"] for b in ib], [b["actual"][key]["p95"] for b in ib],
                            color="#257de0", alpha=0.15, lw=0)
-        a.plot([b["fc_Hz"] for b in r["third_octaves"]], [b[key]["p50"] for b in r["third_octaves"]], "s",
-               color="#333333", ms=4, label="FIR, por tercio de octava")
         if r["check"]:
+            # misma frecuencia en ambos: el FIR evaluado en el centro de cada tercio frente al diseño ideal allí
+            a.plot([c["f_Hz"] for c in r["check"]], [c["fir"][key]["p50"] for c in r["check"]], "s",
+                   color="#333333", ms=4, label="FIR, centro de tercio de octava")
             a.plot([c["f_Hz"] for c in r["check"]], [c["ideal"][key]["p50"] for c in r["check"]], "o", mfc="none",
-                   color="#f47230", ms=7, label="diseño ideal por frecuencia")
+                   color="#f47230", ms=7, label="diseño ideal en esa frecuencia")
+        else:
+            a.plot([b["fc_Hz"] for b in r["third_octaves"]], [b[key]["p50"] for b in r["third_octaves"]], "s",
+                   color="#333333", ms=4, label="FIR, promedio por tercio (espectro plano)")
         a.set_ylabel(lab)
         a.legend(frameon=False, fontsize=8)
     ff = np.geomspace(10, d.spec.fs / 2, 4000)
