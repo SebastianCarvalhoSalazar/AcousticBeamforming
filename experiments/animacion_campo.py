@@ -387,8 +387,8 @@ def render(r: dict, out: Path, fps: int = 20, period_frames: int = 20, hold_s: f
         return out
     anim = animation.FuncAnimation(fig, frame, frames=len(seq), blit=False)
     out.parent.mkdir(parents=True, exist_ok=True)
-    anim.save(out, writer=animation.FFMpegWriter(fps=fps, bitrate=6000, codec="libx264",
-                                                 extra_args=["-pix_fmt", "yuv420p"]))
+    anim.save(out, writer=animation.FFMpegWriter(fps=fps, codec="libx264", extra_args=[
+        "-crf", "30", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]))
     plt.close(fig)
     return out
 
