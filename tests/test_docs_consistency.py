@@ -379,3 +379,11 @@ def test_animation_stages_match_published_results():
     pairs.append((st["sigma_306"]["AC_dB"]["p50"], by["diseño"]["AC_dB_p50"]))
     for a, b in pairs:
         assert math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-9), (a, b)
+    e = json.loads(path.read_text(encoding="utf-8"))
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    ratio = 20 * math.log10(st["pinv_real"]["q_norm_1pa"] / st["robust_real"]["q_norm_1pa"])
+    for txt in (f"up to {max(st['pinv_nominal']['drive_db']):.0f} dB above plain radiation", f"about {ratio:.0f} dB less",
+                f"equivalent to β ≈ {e['beta_equivalente_robusto']:.3f}"):
+        assert txt in readme, txt
+    assert math.isclose(e["beta_oraculo"], json.loads((ROOT / "results" / "robustez_oraculo.json").read_text(
+        encoding="utf-8"))["oracle"]["pc68_sigma_bl_306"]["1000.0"]["tikhonov_oracle_beta"])
