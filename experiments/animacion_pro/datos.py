@@ -130,18 +130,16 @@ def excursion(r: dict, st: dict) -> dict:
             "escalado_a_1pa": st["key"] == "normal"}
 
 
-def campo_pulso(r: dict, key: str, dx: float = DX_PULSO) -> dict:
-    """Espectro del campo del pulso en los dos planos, solo en los bins que guardan PULSO_ENERGIA del pulso.
+def espectro_pulso(r: dict, key: str):
+    """Datos espectrales del pulso con el FIR ``key`` en el arreglo mostrado: (f, fs, n_fft, kb, w, S, qa, keep).
 
-    p(x, t) = (1/N)·Σ_k w_k·Re{P_k(x)·e^{j2πk·fs·t/N}}, igual que ``animacion_campo.snapshots``; P_k incluye el
-    espectro del pulso de entrada, la respuesta del FIR (con su latencia), la ganancia de cada altavoz del arreglo
-    mostrado y la propagación del modelo. Unidades: Pa por Pa de entrada.
+    S: espectro del pulso de entrada en los bins kb; qa [n_f, 16]: velocidad de volumen de cada altavoz por Pa de
+    entrada (FIR · transductor nominal · ganancia real del arreglo mostrado); keep: bins que guardan PULSO_ENERGIA.
     """
     from acoustic_beamforming.fir import fir_response
     from acoustic_beamforming.sources import load_source_bank
 
     fr = r["fir"]
-    geo, a, c, rho = r["geo"], r["a"], r["c"], r["rho"]
     cfg = __import__("json").loads(ac.FIR_CONFIG.read_text(encoding="utf-8"))
     bank = load_source_bank(ac.FIR_CONFIG.parent / cfg["bank"])
     f, fs, n_fft, kb, w = fr["f"], fr["fs"], fr["n_fft"], fr["kb"], fr["w"]
@@ -150,11 +148,22 @@ def campo_pulso(r: dict, key: str, dx: float = DX_PULSO) -> dict:
     e = w * np.abs(S) ** 2
     order = np.argsort(e)[::-1]
     keep = np.sort(order[:np.searchsorted(np.cumsum(e[order]) / e.sum(), PULSO_ENERGIA) + 1])
-    h = fr["designs"][key]["h"]
-    V = fir_response(h, f, fs)
+    V = fir_response(fr["designs"][key]["h"], f, fs)
     Q = V * bank.u_nominal[:, None] / bank.vg
     G = bank.gains[ac.EVAL][r["k_rep"] - ac.EVAL.start]  # [16, n_f]
-    qa = (Q * G.T)  # [n_f, 16]
+    return f, fs, n_fft, kb, w, S, Q * G.T, keep
+
+
+def campo_pulso(r: dict, key: str, dx: float = DX_PULSO) -> dict:
+    """Espectro del campo del pulso en los dos planos, solo en los bins que guardan PULSO_ENERGIA del pulso.
+
+    p(x, t) = (1/N)·Σ_k w_k·Re{P_k(x)·e^{j2πk·fs·t/N}}, igual que ``animacion_campo.snapshots``; P_k incluye el
+    espectro del pulso de entrada, la respuesta del FIR (con su latencia), la ganancia de cada altavoz del arreglo
+    mostrado y la propagación del modelo. Unidades: Pa por Pa de entrada.
+    """
+    fr = r["fir"]
+    geo, a, c, rho = r["geo"], r["a"], r["c"], r["rho"]
+    f, fs, n_fft, kb, w, S, qa, keep = espectro_pulso(r, key)
     fk = _cache_key("pulso", key, f[keep], qa[keep], S[keep], dx, a, c, rho, L_X, L_Y, L_Z)
     fn = CACHE / f"pulso_{key}_{fk}.npz"
     rmin = r_cercano(a, float(f[keep].max()), c)
@@ -170,6 +179,7 @@ def campo_pulso(r: dict, key: str, dx: float = DX_PULSO) -> dict:
         CACHE.mkdir(parents=True, exist_ok=True)
         np.savez(fn, P=P)
     near = _cerca(pts, geo.sources, rmin)
+    e = w * np.abs(S) ** 2
     return {"P": P, "kb": kb[keep], "w": w[keep], "fs": fs, "n_fft": n_fft, "near": near, "nh": ph.shape[0],
             "shape_h": (y.size, x.size), "shape_v": (z.size, s.size), "x": x, "y": y, "s": s, "z": z,
             "rmin": rmin, "f_max": float(f[keep].max()), "energia": float(e[keep].sum() / e.sum()),

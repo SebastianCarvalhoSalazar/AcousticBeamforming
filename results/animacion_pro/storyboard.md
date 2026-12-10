@@ -1,6 +1,6 @@
-# Storyboard de la animación (generado por `render.py --storyboard`)
+# Storyboard de la animación (generado por `render.py`)
 
-Duración total: 132 s (2 min 12 s) a 30 fps. Escala temporal: campo armónico, 1 ciclo = 1 s; pulso, ralentizado ≈ 920 veces. Todas las cifras salen de `contenido.etapas()`, que lee los resultados del repositorio.
+Duración total: 132 s (2 min 12 s) a 30 fps. Escala temporal: campo armónico, 1 ciclo = 1 s; pulso de las etapas 8 y 9, ralentizado ≈ 650 veces; pulso del gancho y la portada, ≈ 540 veces. Todas las cifras salen de `contenido.etapas()`, que lee los resultados del repositorio.
 
 | Tiempo | Bloque | Plano y movimiento | Texto en pantalla | Dato clave | Qué se anima |
 |---|---|---|---|---|---|
