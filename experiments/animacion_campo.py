@@ -1,7 +1,7 @@
 """Animación del campo de presión del arreglo, de la radiación sin control al diseño final.
 
 Recorre, con el mismo modelo y los mismos datos que el resto del repositorio, los pasos del
-proyecto. Etapas (1 kHz salvo la de Xmax, que es a 125 Hz):
+proyecto. Etapas (1 kHz salvo la de Xmax, que es a 125 Hz, y las de FIR, con un pulso de banda ancha):
 
 1. Radiación sin control: misma tensión y fase en los 16 PC68-4 nominales.
 2. Método original: pressure matching sin regularizar (pinv), fuentes nominales.
@@ -9,7 +9,10 @@ proyecto. Etapas (1 kHz salvo la de Xmax, que es a 125 Hz):
 4. Tikhonov β = 10⁻³ con fuentes reales.
 5. PM robusto con fuentes reales.
 6. 125 Hz con Xmax = 2,0 mm impuesto (ficha técnica del fabricante).
-7. El filtro robusto, diseñado con σ_Bl = 30,6 %, evaluado con σ_Bl = 2, 5, 10 y 30,6 %.
+7. El filtro robusto, diseñado con σ_Bl = 30,6 %, evaluado con σ_Bl = 30,6, 10, 5 y 2 %.
+8. Filtros FIR publicados (examples/fir_pc68.json) sin ecualizar: un pulso de Ricker (pico en 800 Hz)
+   atraviesa los 16 FIR y se propaga; campo en el tiempo, señal recibida y respuestas al impulso.
+9. Los mismos FIR con la ecualización publicada (desde 200 Hz): nivel por tercio de octava y pulso recibido.
 
 Modelo: pistones en pantalla infinita (y = 0), campo lejano de cada pistón, sin acoplamiento
 mutuo (``propagation.baffled_piston``). La región a menos de 10·max(a, ka²/2) de una fuente queda
@@ -180,12 +183,138 @@ def compute() -> dict:
     return {"geo": geo, "a": a, "c": c, "rho": rho, "stages": st, "k_rep": k_rep + EVAL.start,
             "beta_eq": beta_eq, "beta_oracle": beta_oracle}
 
+
+FIR_CONFIG = ROOT / "examples" / "fir_pc68.json"
+PULSE_FP = 800.0  # Hz, pico espectral del pulso de entrada (Ricker)
+PULSE_T0 = 0.005  # s
+DARK_DEG = 60.0  # receptor de la zona oscura que se muestra
+
+
+def _ricker(t, fp=PULSE_FP, t0=PULSE_T0):
+    a = (np.pi * fp * (t - t0)) ** 2
+    return (1 - 2 * a) * np.exp(-a)
+
+
+def compute_fir(r: dict) -> dict:
+    """Pulso de banda ancha por los FIR publicados (examples/fir_pc68.json), sin y con ecualización.
+
+    La respuesta en cada punto es Y(f) = S(f)·Σᵢ Hᵢ(f)·Vᵢ(f)·gᵢ(f)·U_nom(f)/vg, con V la respuesta del FIR
+    (con sus retardos), g la ganancia de cada altavoz real y S el espectro del pulso; la señal en el tiempo
+    se sintetiza con la FFT de 4096 puntos del diseño. Contraste del pulso: energía media en la zona
+    brillante sobre la zona oscura. Error del pulso: ‖y − s(t − τa − τm)‖/‖s‖ en el receptor central de
+    la zona brillante, donde s es el pulso de entrada (objetivo: 1 Pa por Pa de entrada).
+    """
+    from acoustic_beamforming.fir import acoustic_delay, fir_from_config, fir_response
+
+    geo, a, c, rho = r["geo"], r["a"], r["c"], r["rho"]
+    cfg = json.loads(FIR_CONFIG.read_text(encoding="utf-8"))
+    cfg_no = json.loads(json.dumps(cfg))
+    cfg_no["fir"]["eq_low_hz"] = None
+    designs = {"fir": fir_from_config(cfg_no, FIR_CONFIG.parent), "fir_eq": fir_from_config(cfg, FIR_CONFIG.parent)}
+    bank = load_source_bank(FIR_CONFIG.parent / cfg["bank"])
+    fs = float(cfg["fir"]["fs"])
+    n_fft = designs["fir"].report["fir"]["n_fft"]
+    df = fs / n_fft
+    f = bank.f
+    kb = np.round(f / df).astype(int)
+    t = np.arange(n_fft) / fs
+    S = np.fft.rfft(_ricker(t))[kb]
+    w = np.where((kb == 0) | (kb == n_fft // 2), 1.0, 2.0)
+    tau = acoustic_delay(geo, c) + designs["fir"].spec.latency_s
+    G = bank.gains[EVAL]  # [80, 16, n_f]
+    k_eval = r["k_rep"] - EVAL.start
+    Hr = np.stack([baffled_piston(geo.sources, geo.receivers, fi, a, c=c, rho=rho) for fi in f])  # [n_f, 37, 16]
+    th = np.degrees(np.arctan2(geo.receivers[:, 1], geo.receivers[:, 0]))
+    ib = int(np.flatnonzero(geo.bright)[np.argmin(np.abs(th[geo.bright] - BEAM_DEG))])
+    idk = int(np.argmin(np.abs(th - DARK_DEG)))
+    Yt = S * np.exp(-2j * np.pi * f * tau)  # objetivo en el receptor central
+    (X, _, hz), (V3, vt) = _grids()
+    pts = np.vstack([hz, vt])
+    near = np.min(np.linalg.norm(pts[:, None] - geo.sources[None], axis=-1), axis=1) < 10 * a
+    out = {}
+    for key, d in designs.items():
+        V = fir_response(d.h, f, fs)  # [n_f, 16] V por Pa, con los retardos del FIR y de la propagación
+        Q = V * bank.u_nominal[:, None] / bank.vg  # m³/s por Pa, altavoz nominal
+        Yrec = S[None, :, None] * np.einsum("frs,asf,fs->afr", Hr, G, Q)  # [80, n_f, 37]
+        E = np.einsum("f,afr->ar", w, np.abs(Yrec) ** 2)
+        ac = 10 * np.log10(E[:, geo.bright].mean(axis=1) / E[:, geo.dark].mean(axis=1))
+        err = np.sqrt((w * np.abs(Yrec[:, :, ib] - Yt) ** 2).sum(axis=1) / (w * np.abs(Yt) ** 2).sum())
+
+        def synth(spec_bins):
+            full = np.zeros(n_fft // 2 + 1, complex)
+            full[kb] = spec_bins
+            return np.fft.irfft(full, n_fft)
+
+        rec_t = {"bright": synth(Yrec[k_eval, :, ib]), "dark": synth(Yrec[k_eval, :, idk]), "target": synth(Yt)}
+        qa = Q * G[k_eval].T  # [n_f, 16], altavoces del arreglo mostrado
+        P = np.empty((f.size, pts.shape[0]), np.complex64)
+        for i, fi in enumerate(f):
+            P[i] = (baffled_piston(geo.sources, pts, fi, a, c=c, rho=rho) @ qa[i]) * S[i]
+        tb = d.report["third_octaves"]
+        out[key] = {"P": P, "rec_t": rec_t, "h": d.h, "AC_dB": {k: float(np.percentile(ac, v)) for k, v in
+                                                               (("p5", 5), ("p50", 50), ("p95", 95))},
+                    "pulse_err_p50": float(np.median(err)), "report": d.report,
+                    "level_third": [(b["fc_Hz"], b["bright_rms_pa"]["p50"]) for b in tb]}
+    return {"f": f, "kb": kb, "w": w, "n_fft": n_fft, "fs": fs, "tau": tau, "t": t, "near": near,
+            "shape_h": X.shape, "shape_v": V3.shape[:2], "n_h": hz.shape[0], "designs": out, "ib": ib, "idk": idk,
+            "latency_s": designs["fir"].spec.latency_s, "tau_a": acoustic_delay(geo, c)}
+
+
+def add_time_stages(r: dict, fr: dict) -> None:
+    """Etapas 8 (FIR) y 9 (ecualización), con las cifras del pulso y de los reportes de los FIR."""
+    no, eq = fr["designs"]["fir"], fr["designs"]["fir_eq"]
+    lv_no = dict(no["level_third"])
+    lv_eq = {f: v for f, v in eq["level_third"] if 200 <= f <= 4000}
+    f_max = max(lv_no, key=lv_no.get)
+    pk_no = float(np.abs(no["rec_t"]["bright"]).max())
+    mi_no, mi_eq = no["report"]["max_input"]["pa"], eq["report"]["max_input"]["pa"]
+    d_ac = no["report"]["check_summary"]["max_abs_dAC_dB"]
+    d_eq = max(abs(x["fir"]["AC_dB"]["p50"] - y["fir"]["AC_dB"]["p50"])
+               for x, y in zip(eq["report"]["check"], no["report"]["check"]))  # efecto de la ecualización
+    base = {"kind": "time", "f_Hz": None, "nominal_only": False}
+    r["stages"].append({**base, "key": "fir", "title": "8. Filtros FIR: el diseño en el tiempo", "AC_dB": no["AC_dB"],
+                        "pulse_err_p50": no["pulse_err_p50"], "fir_max_abs_dAC_dB": d_ac, "beats": [
+        ("Hasta aquí, cada filtro era un número complejo por frecuencia. Un procesador de audio necesita un filtro en "
+        "el tiempo por altavoz: FIR de 2048 coeficientes a 48 kHz (21,3 ms de latencia), obtenido por muestreo en "
+        "frecuencia del diseño robusto con Xmax."),
+        (f"Entra un pulso de banda ancha (pico espectral en {PULSE_FP:g} Hz). Cada altavoz lo filtra con su propio FIR "
+        "(panel), con retardos y formas distintas; sumados en el aire, dirigen el pulso hacia 115°."),
+        (f"El FIR reproduce el diseño ideal: el contraste cambia como máximo {_es(d_ac, 2)} dB en los 16 tercios de "
+        f"octava. Contraste del pulso: {_es(no['AC_dB']['p50'])} dB [p5 {_es(no['AC_dB']['p5'])}; "
+        f"p95 {_es(no['AC_dB']['p95'])}].")]})
+    r["stages"].append({**base, "key": "fir_eq", "title": "9. Ecualización", "AC_dB": eq["AC_dB"],
+                        "pulse_err_p50": eq["pulse_err_p50"], "level_third_no_eq": no["level_third"],
+                        "level_third_eq": eq["level_third"], "max_input_pa": {"fir": mi_no, "fir_eq": mi_eq},
+                        "eq_max_boost_dB": eq["report"]["eq"]["max_boost_dB"], "eq_max_abs_dAC_dB": d_eq, "beats": [
+        (f"Sin ecualizar, el nivel en la zona brillante va de {_es(lv_no[125], 2)} Pa a 125 Hz a "
+        f"{_es(lv_no[f_max], 2)} Pa a {_es(f_max / 1000)} kHz por cada Pa de entrada: en el arreglo mostrado el pulso "
+        f"llega con {_es(pk_no, 2)} Pa de pico, y el error mediano frente al de entrada es del "
+        f"{_es(100 * no['pulse_err_p50'], 0)} %."),
+        ("La ecualización multiplica los 16 filtros por la misma ganancia E(f), hasta "
+        f"+{_es(eq['report']['eq']['max_boost_dB'])} dB desde 200 Hz: en cada frecuencia el contraste no cambia "
+        f"(≤ {_es(max(d_eq, 0.01), 2)} dB en los 16 tercios de octava), solo el nivel."),
+        (f"Nivel de {_es(min(lv_eq.values()), 2)} a {_es(max(lv_eq.values()), 2)} Pa entre 200 Hz y 4 kHz; el error "
+        f"del pulso baja al {_es(100 * eq['pulse_err_p50'], 0)} %. El contraste del pulso pasa a "
+        f"{_es(eq['AC_dB']['p50'])} dB porque los graves reforzados tienen menos contraste, y la entrada máxima "
+        f"antes de Xmax baja de {_es(mi_no, 2)} a {_es(mi_eq, 2)} Pa.")]})
+
+
+def snapshots(fr: dict, key: str, times) -> tuple[np.ndarray, np.ndarray]:
+    """Presión en los dos planos en los instantes dados [Pa por Pa de entrada]."""
+    P = fr["designs"][key]["P"]
+    # y(t) = (1/N)·Σ_k w_k·Re{Y_k e^{j2πk·fs·t/N}}, la misma síntesis que irfft para bins sin DC ni Nyquist
+    E = np.exp(2j * np.pi * np.outer(fr["kb"], times) * fr["fs"] / fr["n_fft"]) * fr["w"][:, None]
+    vals = np.real(P.T @ E) / fr["n_fft"]  # [n_pts, n_t]
+    vals[fr["near"]] = np.nan
+    nh = fr["n_h"]
+    return (vals[:nh].T.reshape(len(times), *fr["shape_h"]), vals[nh:].T.reshape(len(times), *fr["shape_v"]))
+
 INK, MUTED, GRID = "#333333", "#666666", "#e6e6e6"
 NEAR_GRAY = "#d9d9d9"
 LIM = 2.0  # escala de color: ±2 veces el nivel RMS de la zona brillante (se satura por fuera)
 SHORT = {"normal": "Sin control", "pinv_nominal": "pinv, nominales", "pinv_real": "pinv, reales",
          "tikhonov_real": "Tikhonov, reales", "robust_real": "Robusto, reales", "xmax_125": "Xmax (125 Hz)",
-         "sigma": "Robusto, σ_Bl 2–30,6 %"}
+         "sigma": "Robusto, σ_Bl 2–30,6 %", "fir": "FIR, pulso", "fir_eq": "FIR + ecualización, pulso"}
 
 
 def _grids(L=3.5, dx=0.04):
@@ -205,6 +334,9 @@ def fields(r: dict) -> list[dict]:
     (X, Y, hz), (V3, vt) = _grids()
     out = []
     for st in r["stages"]:
+        if st.get("kind") == "time":
+            out.append(None)
+            continue
         f = st["f_Hz"]
         k = 2 * np.pi * f / c
         rmin = 10 * max(a, k * a**2 / 2)
@@ -225,7 +357,7 @@ def fields(r: dict) -> list[dict]:
 def _band_db(r, st):
     """Percentiles 5–95 de |p| en cada receptor (re nivel de la zona brillante de cada arreglo)."""
     geo = r["geo"]
-    if st["nominal_only"]:
+    if st["nominal_only"] or st.get("kind") == "time":
         return None
     H = baffled_piston(geo.sources, geo.receivers, st["f_Hz"], r["a"], c=r["c"], rho=r["rho"])
     P = (st["gains_eval"] * st["q"]) @ H.T
@@ -255,18 +387,31 @@ def render(r: dict, out: Path, fps: int = 15, period_frames: int = 15, stage_s: 
     stages = r["stages"]
     # secuencia: (etapa, fase, segundos desde el inicio de la etapa); portada = -1, cierre = -2
     seq = [(-1, 0.0, j / fps) for j in range(int(7 * fps))]
+    fr = r.get("fir")
+    time_s = stage_s + 1.0
+    n_t = int(time_s * fps)
+    snaps = {}
+    if fr is not None:  # instantes del campo del pulso: desde que sale del arreglo hasta pasar el borde del dominio
+        t_snap = PULSE_T0 + fr["latency_s"] + np.linspace(-0.0015, 0.0115, n_t)
+        for st in stages:
+            if st.get("kind") == "time":
+                snaps[st["key"]] = snapshots(fr, st["key"], t_snap)
     for i, st in enumerate(stages):
+        if st.get("kind") == "time":
+            seq += [(i, j, j / fps) for j in range(n_t)]
+            continue
         dur = sigma_s if st["key"].startswith("sigma") and st["key"] != "sigma_306" else stage_s
         seq += [(i, 2 * np.pi * j / period_frames, j / fps) for j in range(int(dur * fps))]
     seq += [(-2, 0.0, j / fps) for j in range(int(9 * fps))]
     if still:
-        seq = [(i, 0.6, 99.0) for i in range(len(stages))] + [(-1, 0, 0), (-2, 0, 0)]
+        seq = [(i, (int(0.62 * n_t) if st.get("kind") == "time" else 0.6), 99.0) for i, st in enumerate(stages)]
+        seq += [(-1, 0, 0), (-2, 0, 0)]
 
     fig = plt.figure(figsize=(16, 9), dpi=100)
     ax3 = fig.add_axes([-0.02, 0.05, 0.62, 0.70], projection="3d", computed_zorder=False)
     axr = fig.add_axes([0.655, 0.585, 0.32, 0.16])
-    axq = fig.add_axes([0.655, 0.335, 0.32, 0.14])
-    axb = fig.add_axes([0.765, 0.085, 0.21, 0.165])
+    axq = fig.add_axes([0.655, 0.35, 0.32, 0.135])
+    axb = fig.add_axes([0.765, 0.07, 0.21, 0.175])
     t_title = fig.text(0.03, 0.965, "", fontsize=19, color=INK, weight="bold", va="top")
     t_beats = [fig.text(0.03, 0.915 - 0.043 * k, "", fontsize=12, color=INK, va="top", linespacing=1.25)
                for k in range(3)]
@@ -275,9 +420,12 @@ def render(r: dict, out: Path, fps: int = 15, period_frames: int = 15, stage_s: 
                       "Gris: a menos de 10·max(a, ka²/2) de una fuente, fuera de la validez del modelo.",
                       fontsize=8.5, color=MUTED)
     norm = plt.Normalize(-LIM, LIM)
+    norm_t = plt.Normalize(-1.0, 1.0)  # etapas en el tiempo: Pa por Pa de entrada (el objetivo tiene pico 1)
     cax = fig.add_axes([0.035, 0.09, 0.011, 0.22])
-    cb = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax)
-    cb.set_label("Presión instantánea /\nnivel RMS zona brillante", fontsize=8.5, color=MUTED)
+    sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
+    cb = fig.colorbar(sm, cax=cax)
+    CB_LABEL = ("Presión instantánea /\nnivel RMS zona brillante", "Presión instantánea\n[Pa por Pa de entrada]")
+    cb.set_label(CB_LABEL[0], fontsize=8.5, color=MUTED)
     cb.ax.tick_params(labelsize=8, colors=MUTED)
     card = fig.text(0.5, 0.47, "", ha="center", va="center", fontsize=15, color=INK, linespacing=1.7)
     card_t = fig.text(0.5, 0.66, "", ha="center", va="center", fontsize=22, color=INK, weight="bold")
@@ -327,7 +475,7 @@ def render(r: dict, out: Path, fps: int = 15, period_frames: int = 15, stage_s: 
         axb.tick_params(labelsize=8, colors=MUTED)
         for sp in ("top", "right", "left"):
             axb.spines[sp].set_visible(False)
-        axb.set_title("Contraste por etapa (1 kHz; Xmax a 125 Hz)", fontsize=9.5, color=INK, loc="left")
+        axb.set_title("Contraste por etapa (1 kHz; Xmax: 125 Hz; FIR: pulso)", fontsize=9.5, color=INK, loc="left")
 
     def draw_receivers(i):
         axr.clear()
@@ -373,9 +521,15 @@ def render(r: dict, out: Path, fps: int = 15, period_frames: int = 15, stage_s: 
 
     def draw_field(i, ph):
         ax3.clear()
-        F = flds[i]
-        e = np.exp(1j * ph)
-        ph_, pv = np.real(F["h"] * e), np.real(F["v"] * e)
+        st = stages[i]
+        if st.get("kind") == "time":
+            ph_, pv = snaps[st["key"]][0][ph], snaps[st["key"]][1][ph]
+            nrm, lim = norm_t, 1.0
+        else:
+            F = flds[i]
+            e = np.exp(1j * ph)
+            ph_, pv = np.real(F["h"] * e), np.real(F["v"] * e)
+            nrm, lim = norm, LIM
         iz = np.searchsorted(V3[:, 0, 2], 0.0)  # mitad inferior del plano vertical, horizontal, mitad superior
         for zo, part in enumerate(((pv[:iz + 1], V3[:iz + 1]), None, (pv[iz:], V3[iz:]))):
             if part is None:
@@ -383,7 +537,7 @@ def render(r: dict, out: Path, fps: int = 15, period_frames: int = 15, stage_s: 
             else:
                 Z, P3 = part
                 XX, YY, ZZ = P3[..., 0], P3[..., 1], P3[..., 2]
-            fc = cmap(norm(np.clip(Z, -LIM, LIM)))
+            fc = cmap(nrm(np.clip(Z, -lim, lim)))
             fc[np.isnan(Z)] = matplotlib.colors.to_rgba(NEAR_GRAY)
             ax3.plot_surface(XX, YY, ZZ, facecolors=fc, rstride=1, cstride=1, linewidth=0, antialiased=False,
                              shade=False, zorder=zo + 1)
@@ -411,6 +565,71 @@ def render(r: dict, out: Path, fps: int = 15, period_frames: int = 15, stage_s: 
             pane.set_facecolor((1, 1, 1, 0))
             pane.set_edgecolor(GRID)
 
+    cursor: list = []
+
+    def time_axes(ax, series, title):
+        tt = 1000 * fr["t"]
+        t_arr = 1000 * (PULSE_T0 + fr["tau"])
+        for y, col, lw, ls, lab in series:
+            ax.plot(tt, y, color=col, lw=lw, ls=ls, label=lab)
+        ax.set_xlim(t_arr - 4, t_arr + 5)
+        ax.set_ylim(-1.25, 1.25)
+        ax.set_xlabel("Tiempo desde la entrada del pulso [ms]", fontsize=8.5, color=MUTED)
+        ax.set_ylabel("Presión [Pa por Pa]", fontsize=8.5, color=MUTED)
+        style(ax)
+        ax.legend(frameon=False, fontsize=7.5, loc="lower left")
+        ax.set_title(title, fontsize=9.5, color=INK, loc="left")
+        cursor.append(ax.axvline(np.nan, color="#00b894", lw=1.5))
+
+    def draw_time_panels(i):
+        st = stages[i]
+        axr.clear()
+        axq.clear()
+        cursor.clear()
+        d_no, d_eq = fr["designs"]["fir"]["rec_t"], fr["designs"]["fir_eq"]["rec_t"]
+        if st["key"] == "fir":
+            time_axes(axr, [(d_no["target"], INK, 1, "--", "pulso de entrada retrasado (objetivo)"),
+                            (d_no["bright"], "#257de0", 1.8, "-", "zona brillante (115°)"),
+                            (d_no["dark"], "#999999", 1.2, "-", f"zona oscura ({DARK_DEG:g}°)")],
+                      "Señal recibida a 3 m (arreglo mostrado); verde: instante del campo")
+            h = fr["designs"]["fir"]["h"]
+            tms = 1000 * np.arange(h.shape[0]) / fr["fs"]
+            e = np.cumsum((h ** 2).sum(axis=1))
+            e /= e[-1]
+            t0, t1 = tms[np.searchsorted(e, 0.005)], tms[np.searchsorted(e, 0.995)]
+            m = (tms >= t0) & (tms <= t1)
+            vmax = np.abs(h).max()
+            axq.imshow(h[m].T, aspect="auto", origin="lower", extent=(tms[m][0], tms[m][-1], 0.5, 16.5), cmap=cmap,
+                       vmin=-vmax, vmax=vmax, interpolation="nearest")
+            axq.axvline(1000 * fr["latency_s"], color=INK, lw=0.8, ls="--")
+            axq.set_xlabel("Tiempo [ms] (línea: latencia de 21,3 ms)", fontsize=8.5, color=MUTED)
+            axq.set_ylabel("Altavoz", fontsize=8.5, color=MUTED)
+            axq.set_yticks([1, 4, 8, 12, 16])
+            axq.tick_params(labelsize=8, colors=MUTED)
+            axq.set_title("Respuesta al impulso de cada FIR (99 % de la energía; color: signo y amplitud)",
+                          fontsize=9.5, color=INK, loc="left")
+        else:
+            lno, leq = np.array(st["level_third_no_eq"]), np.array(st["level_third_eq"])
+            axr.semilogx(lno[:, 0], lno[:, 1], color="#999999", lw=1.8, marker="o", ms=3, label="sin ecualizar")
+            axr.semilogx(leq[:, 0], leq[:, 1], color="#257de0", lw=2, marker="o", ms=3, label="con ecualización")
+            axr.axhline(1.0, color=INK, lw=1, ls="--", label="objetivo: 1 Pa por Pa")
+            axr.axvline(200, color=MUTED, lw=1, ls=":")
+            axr.text(205, 0.08, "inicio de la ecualización", fontsize=7.5, color=MUTED)
+            ticks = [125, 250, 500, 1000, 2000, 4000]
+            axr.set_xticks(ticks)
+            axr.set_xticklabels(["125", "250", "500", "1k", "2k", "4k"])
+            axr.minorticks_off()
+            axr.set_ylim(0, 1.2)
+            axr.set_xlabel("Frecuencia, tercios de octava [Hz]", fontsize=8.5, color=MUTED)
+            axr.set_ylabel("Nivel, mediana [Pa]", fontsize=8.5, color=MUTED)
+            style(axr)
+            axr.legend(frameon=False, fontsize=7.5, loc="lower right")
+            axr.set_title("Nivel en la zona brillante (80 arreglos)", fontsize=9.5, color=INK, loc="left")
+            time_axes(axq, [(d_eq["target"], INK, 1, "--", "pulso de entrada retrasado (objetivo)"),
+                            (d_no["bright"], "#999999", 1.4, "-", "sin ecualizar"),
+                            (d_eq["bright"], "#257de0", 1.8, "-", "con ecualización")],
+                      "Pulso recibido en la zona brillante (arreglo mostrado)")
+
     rob = next(x for x in stages if x["key"] == "robust_real")
     pin = next(x for x in stages if x["key"] == "pinv_real")
     tik = next(x for x in stages if x["key"] == "tikhonov_real")
@@ -428,6 +647,9 @@ def render(r: dict, out: Path, fps: int = 15, period_frames: int = 15, stage_s: 
               "original para el mismo nivel,"),
               "con una regularización que sale de cuánto varían los altavoces, no de un parámetro elegido a mano.",
               "A 125 Hz, el diseño respeta el Xmax del altavoz (2,0 mm).",
+              *([(f"Con filtros FIR y ecualización, la zona brillante recibe el pulso de entrada con un error del "
+                 f"{_es(100 * fr['designs']['fir_eq']['pulse_err_p50'], 0)} % (sin ecualizar, "
+                 f"{_es(100 * fr['designs']['fir']['pulse_err_p50'], 0)} %).")] if fr is not None else []),
               (f"Diseñado para σ_Bl = 30,6 %, rinde igual o mejor con altavoces más parejos: {_es(min(sig))}–"
               f"{_es(max(sig))} dB.")])
     state = {"stage": None, "beats": -1}
@@ -453,9 +675,17 @@ def render(r: dict, out: Path, fps: int = 15, period_frames: int = 15, stage_s: 
             a_.set_visible(True)
         t_foot.set_visible(True)
         st = stages[i]
+        is_t = st.get("kind") == "time"
         if state["stage"] != i:
-            t_title.set_text(st["title"] + f"   ·   {st['f_Hz']:g} Hz")
-            draw_receivers(i)
+            t_title.set_text(st["title"] + ("   ·   pulso de banda ancha" if is_t else f"   ·   {st['f_Hz']:g} Hz"))
+            if is_t:
+                draw_time_panels(i)
+            else:
+                draw_receivers(i)
+            sm.set_norm(norm_t if is_t else norm)
+            cb.update_normal(sm)
+            cb.set_label(CB_LABEL[1 if is_t else 0], fontsize=8.5, color=MUTED)
+            cb.ax.tick_params(labelsize=8, colors=MUTED)
             draw_bars(i)
             state["stage"], state["beats"] = i, -1
         sub = st["key"].startswith("sigma") and st["key"] != "sigma_306"
@@ -470,7 +700,11 @@ def render(r: dict, out: Path, fps: int = 15, period_frames: int = 15, stage_s: 
                 y -= 0.024 * (tb.get_text().count("\n") + 1) + 0.012
             state["beats"] = nb
         draw_field(i, ph)
-        draw_drive(i, ph)
+        if is_t:
+            for ln in cursor:
+                ln.set_xdata([1000 * t_snap[ph]] * 2)
+        else:
+            draw_drive(i, ph)
         return []
 
     if still:
@@ -493,6 +727,8 @@ def summary(r: dict) -> dict:
     return {"k_rep": r["k_rep"], "stages": [
         {k: (v.tolist() if isinstance(v, np.ndarray) else v) for k, v in st.items()
          if k not in ("q", "g", "gains_eval")} for st in r["stages"]],
+        "fir": {k: {"AC_dB": d["AC_dB"], "pulse_err_p50": d["pulse_err_p50"]} for k, d in r["fir"]["designs"].items()}
+        if "fir" in r else None,
         "beta_equivalente_robusto": r["beta_eq"], "beta_oraculo": r["beta_oracle"]}
 
 
@@ -501,8 +737,14 @@ if __name__ == "__main__":
     ap.add_argument("--still", action="store_true", help="solo un PNG por etapa")
     args = ap.parse_args()
     r = compute()
+    r["fir"] = compute_fir(r)
+    add_time_stages(r, r["fir"])
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "etapas.json").write_text(json.dumps(summary(r), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     for s in r["stages"]:
-        print(f"{s['key']:14s} {s['f_Hz']:6g} Hz  AC p50 {s['AC_dB']['p50']:6.2f}  nivel p50 {s['bright_rms_pa_p50']:.3g} Pa")
+        if s.get("kind") == "time":
+            print(f"{s['key']:14s}  pulso  AC p50 {s['AC_dB']['p50']:6.2f}  error del pulso {s['pulse_err_p50']:.3f}")
+        else:
+            print(f"{s['key']:14s} {s['f_Hz']:6g} Hz  AC p50 {s['AC_dB']['p50']:6.2f}  "
+                  f"nivel p50 {s['bright_rms_pa_p50']:.3g} Pa")
     print(render(r, OUT if args.still else OUT / "campo.mp4", still=args.still))

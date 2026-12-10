@@ -365,8 +365,201 @@
     "Mismo filtro, sin rediseñar, con altavoces reales de σ_Bl = 2 %: contraste 16,9 dB.",
     "Si los altavoces varían menos de lo supuesto, el arreglo rinde igual o mejor."
    ]
+  },
+  {
+   "kind": "time",
+   "f_Hz": null,
+   "nominal_only": false,
+   "key": "fir",
+   "title": "8. Filtros FIR: el diseño en el tiempo",
+   "AC_dB": {
+    "p5": 13.218089967542838,
+    "p50": 14.093693781428993,
+    "p95": 14.575618480855056
+   },
+   "pulse_err_p50": 0.31144503882307384,
+   "fir_max_abs_dAC_dB": 0.026931237870281954,
+   "beats": [
+    "Hasta aquí, cada filtro era un número complejo por frecuencia. Un procesador de audio necesita un filtro en el tiempo por altavoz: FIR de 2048 coeficientes a 48 kHz (21,3 ms de latencia), obtenido por muestreo en frecuencia del diseño robusto con Xmax.",
+    "Entra un pulso de banda ancha (pico espectral en 800 Hz). Cada altavoz lo filtra con su propio FIR (panel), con retardos y formas distintas; sumados en el aire, dirigen el pulso hacia 115°.",
+    "El FIR reproduce el diseño ideal: el contraste cambia como máximo 0,03 dB en los 16 tercios de octava. Contraste del pulso: 14,1 dB [p5 13,2; p95 14,6]."
+   ]
+  },
+  {
+   "kind": "time",
+   "f_Hz": null,
+   "nominal_only": false,
+   "key": "fir_eq",
+   "title": "9. Ecualización",
+   "AC_dB": {
+    "p5": 12.446873435127488,
+    "p50": 13.186131422138244,
+    "p95": 13.634179624932035
+   },
+   "pulse_err_p50": 0.10375960842543114,
+   "level_third_no_eq": [
+    [
+     125,
+     0.2082217287019502
+    ],
+    [
+     160,
+     0.25525420440878754
+    ],
+    [
+     200,
+     0.2961804864135077
+    ],
+    [
+     250,
+     0.3291593432275878
+    ],
+    [
+     315,
+     0.3641322247620865
+    ],
+    [
+     400,
+     0.42477394942395863
+    ],
+    [
+     500,
+     0.4920883395055585
+    ],
+    [
+     630,
+     0.5844575229290705
+    ],
+    [
+     800,
+     0.6648323525181111
+    ],
+    [
+     1000,
+     0.7484660910146992
+    ],
+    [
+     1250,
+     0.8123612602119297
+    ],
+    [
+     1600,
+     0.8452067571690723
+    ],
+    [
+     2000,
+     0.8441342731237627
+    ],
+    [
+     2500,
+     0.7004918766207188
+    ],
+    [
+     3150,
+     0.42160436875357205
+    ],
+    [
+     4000,
+     0.46086919181717234
+    ]
+   ],
+   "level_third_eq": [
+    [
+     125,
+     0.20221486387496757
+    ],
+    [
+     160,
+     0.47077832103233797
+    ],
+    [
+     200,
+     0.948760805650156
+    ],
+    [
+     250,
+     1.0004459058220307
+    ],
+    [
+     315,
+     0.992760884197105
+    ],
+    [
+     400,
+     0.9858860621931916
+    ],
+    [
+     500,
+     0.9813921695454777
+    ],
+    [
+     630,
+     0.9919850292190069
+    ],
+    [
+     800,
+     0.9796024058366055
+    ],
+    [
+     1000,
+     0.9772954917278985
+    ],
+    [
+     1250,
+     0.9910191753944113
+    ],
+    [
+     1600,
+     1.0015903302113287
+    ],
+    [
+     2000,
+     0.9973959323457419
+    ],
+    [
+     2500,
+     0.9913025571327108
+    ],
+    [
+     3150,
+     0.9634965794777279
+    ],
+    [
+     4000,
+     1.003908119603817
+    ]
+   ],
+   "max_input_pa": {
+    "fir": 1.0006107717726325,
+    "fir_eq": 0.6078178464494771
+   },
+   "eq_max_boost_dB": 10.479629723158018,
+   "eq_max_abs_dAC_dB": 0.00884539810184215,
+   "beats": [
+    "Sin ecualizar, el nivel en la zona brillante va de 0,21 Pa a 125 Hz a 0,85 Pa a 1,6 kHz por cada Pa de entrada: en el arreglo mostrado el pulso llega con 0,69 Pa de pico, y el error mediano frente al de entrada es del 31 %.",
+    "La ecualización multiplica los 16 filtros por la misma ganancia E(f), hasta +10,5 dB desde 200 Hz: en cada frecuencia el contraste no cambia (≤ 0,01 dB en los 16 tercios de octava), solo el nivel.",
+    "Nivel de 0,95 a 1,00 Pa entre 200 Hz y 4 kHz; el error del pulso baja al 10 %. El contraste del pulso pasa a 13,2 dB porque los graves reforzados tienen menos contraste, y la entrada máxima antes de Xmax baja de 1,00 a 0,61 Pa."
+   ]
   }
  ],
+ "fir": {
+  "fir": {
+   "AC_dB": {
+    "p5": 13.218089967542838,
+    "p50": 14.093693781428993,
+    "p95": 14.575618480855056
+   },
+   "pulse_err_p50": 0.31144503882307384
+  },
+  "fir_eq": {
+   "AC_dB": {
+    "p5": 12.446873435127488,
+    "p50": 13.186131422138244,
+    "p95": 13.634179624932035
+   },
+   "pulse_err_p50": 0.10375960842543114
+  }
+ },
  "beta_equivalente_robusto": 0.029223449842309648,
  "beta_oraculo": 0.0316
 }

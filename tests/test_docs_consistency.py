@@ -387,3 +387,14 @@ def test_animation_stages_match_published_results():
         assert txt in readme, txt
     assert math.isclose(e["beta_oraculo"], json.loads((ROOT / "results" / "robustez_oraculo.json").read_text(
         encoding="utf-8"))["oracle"]["pc68_sigma_bl_306"]["1000.0"]["tikhonov_oracle_beta"])
+    # etapas 8 y 9: mismos FIR y ecualización que results/fir_pc68 (filtros publicados)
+    fir = json.loads((ROOT / "results" / "fir_pc68" / "fir.json").read_text(encoding="utf-8"))
+    lv = [(b["fc_Hz"], b["bright_rms_pa"]["p50"]) for b in fir["third_octaves"]]
+    for (fa, a), (fb, b) in zip(st["fir_eq"]["level_third_eq"], lv):
+        assert fa == fb and math.isclose(a, b, rel_tol=1e-6)
+    assert math.isclose(st["fir_eq"]["max_input_pa"]["fir_eq"], fir["max_input"]["pa"], rel_tol=1e-6)
+    assert math.isclose(st["fir_eq"]["eq_max_boost_dB"], fir["eq"]["max_boost_dB"], rel_tol=1e-6)
+    assert st["fir"]["fir_max_abs_dAC_dB"] < 0.05 and st["fir_eq"]["eq_max_abs_dAC_dB"] < 0.05
+    assert e["fir"]["fir_eq"]["pulse_err_p50"] < e["fir"]["fir"]["pulse_err_p50"]
+    for txt in (f"{100 * e['fir']['fir']['pulse_err_p50']:.0f} % to {100 * e['fir']['fir_eq']['pulse_err_p50']:.0f} %",):
+        assert txt in readme, txt
