@@ -19,6 +19,7 @@ abf-fir = "acoustic_beamforming.fir:cli"
 [project.optional-dependencies]
 plot = ["matplotlib>=3.8"]
 dev = ["pytest>=8", "matplotlib>=3.8"]
+animacion = ["matplotlib>=3.8", "pyvista>=0.44", "vtk>=9.3", "colorcet>=3.1", "pillow>=10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

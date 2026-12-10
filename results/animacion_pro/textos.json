@@ -1,0 +1,237 @@
+{
+ "contenido": {
+  "portada": {
+   "titulo": "Control de zonas sonoras",
+   "subtitulo": "Un arreglo de 16 altavoces que dirige el sonido hacia 115°",
+   "datos": "16 × Dayton PC68-4  ·  separación 8,9 cm  ·  37 receptores a 3 m  ·  modelo simulado"
+  },
+  "normal": {
+   "kicker": "1 kHz",
+   "titulo": "Radiación sin control",
+   "frases": [
+    "Los 16 altavoces reciben la misma señal, en fase.",
+    "El haz sale a 90°, no hacia la zona brillante."
+   ],
+   "formula": "$q_i = q_0$  para los 16 altavoces",
+   "numero": -2.519349851521078,
+   "unidad": "dB",
+   "pie": "contraste: zona brillante frente a zona oscura"
+  },
+  "pinv_nominal": {
+   "kicker": "1 kHz · altavoces idénticos",
+   "titulo": "Pressure matching sin regularizar",
+   "frases": [
+    "Se buscan 16 señales: 1 Pa en la zona brillante, silencio fuera.",
+    "Altavoces vecinos trabajan casi en oposición de fase y se cancelan."
+   ],
+   "formula": "$\\min_q\\ \\|Hq-p\\|^2 \\;\\Rightarrow\\; q = H^{+}p$     señales hasta +73 dB sobre la etapa 1",
+   "numero": 21.7953724533809,
+   "unidad": "dB",
+   "pie": "contraste con altavoces idénticos",
+   "excursion": "Excursión pico pedida: 341 mm, 170 veces Xmax"
+  },
+  "pinv_real": {
+   "kicker": "1 kHz · altavoces reales",
+   "titulo": "El mismo filtro con altavoces reales",
+   "frases": [
+    "Cada altavoz real responde entre 0,58 y 1,58 veces el nominal.",
+    "La cancelación falla: el residuo domina el campo."
+   ],
+   "formula": "$\\kappa(H) = 1{,}25\\cdot 10^{5}$     σ_Bl = 30,6 %     nivel en la zona brillante: 737 Pa en vez de 1 Pa",
+   "numero": 0.1320819243344367,
+   "unidad": "dB",
+   "pie": "contraste mediano, 80 arreglos simulados",
+   "rango": [
+    -7.663414298139989,
+    3.357307713628512
+   ]
+  },
+  "tikhonov_real": {
+   "kicker": "1 kHz · altavoces reales",
+   "titulo": "Regularización de Tikhonov",
+   "frases": [
+    "Castigar las señales grandes reduce el residuo de la cancelación.",
+    "Pero el peso β se elige a mano."
+   ],
+   "formula": "$\\min_q\\ \\|Hq-p\\|^2 + \\beta\\|q\\|^2,\\quad \\beta = 10^{-3}$     señales 75 dB menores que con pinv",
+   "numero": 13.856498252747654,
+   "unidad": "dB",
+   "pie": "contraste mediano, 80 arreglos simulados",
+   "rango": [
+    11.867081635445649,
+    15.853069845991895
+   ],
+   "beta": 0.001
+  },
+  "robust_real": {
+   "kicker": "1 kHz · altavoces reales",
+   "titulo": "Pressure matching robusto",
+   "frases": [
+    "Minimiza el error promedio sobre la variabilidad de los altavoces.",
+    "La regularización sale de la dispersión de los altavoces, no de un ajuste."
+   ],
+   "formula": "$E\\,\\|H\\,\\mathrm{diag}(g)\\,q-p\\|^2 = \\|\\mu Hq-p\\|^2 + s^2\\sum_i \\|h_i\\|^2 |q_i|^2$     s = 30 %     equivale a β ≈ 0,029  (mejor β a posteriori: 0,032)",
+   "numero": 15.504773319827589,
+   "unidad": "dB",
+   "pie": "contraste mediano, 80 arreglos simulados",
+   "rango": [
+    14.699574590330633,
+    16.226561656443366
+   ]
+  },
+  "xmax_125": {
+   "kicker": "125 Hz · altavoces reales",
+   "titulo": "Límite de excursión",
+   "frases": [
+    "A 125 Hz la onda mide 2,7 m, el doble del arreglo (1,3 m).",
+    "Cada señal se acota: en el 95 % de los arreglos, ningún cono pasa Xmax."
+   ],
+   "formula": "Xmax = 2,0 mm (ficha técnica)     sin límite, 1 Pa exigiría 15,6 mm",
+   "numero": 5.11936698797809,
+   "unidad": "dB",
+   "pie": "contraste mediano a 125 Hz · nivel 0,21 Pa",
+   "rango": [
+    4.726199356897456,
+    5.433697373724266
+   ],
+   "excursion": "Excursión pico máxima del arreglo mostrado: 1,76 mm"
+  },
+  "sigma": {
+   "kicker": "1 kHz · altavoces reales",
+   "titulo": "Diseño final",
+   "frases": [
+    "Diseñado para la mayor dispersión simulada: σ_Bl = 30,6 %.",
+    "Con altavoces más parejos rinde igual o mejor."
+   ],
+   "formula": "mismo filtro, sin rediseñar, evaluado con σ_Bl = 30,6 · 10 · 5 · 2 %",
+   "numero": [
+    15.504773319827589,
+    16.707045506482622,
+    16.833764145173397,
+    16.87595404298034
+   ],
+   "unidad": "dB",
+   "pie": [
+    "contraste mediano con σ_Bl = 30,6 %",
+    "contraste mediano con σ_Bl = 10 %",
+    "contraste mediano con σ_Bl = 5 %",
+    "contraste mediano con σ_Bl = 2 %"
+   ]
+  },
+  "fir": {
+   "kicker": "pulso de banda ancha",
+   "titulo": "Filtros FIR",
+   "frases": [
+    "Cada altavoz recibe un FIR de 2048 coeficientes a 48 kHz.",
+    "Un pulso de banda ancha sale dirigido hacia 115°."
+   ],
+   "formula": "latencia 21,3 ms     el contraste cambia como máximo 0,03 dB frente al diseño ideal",
+   "numero": 14.093693781428993,
+   "unidad": "dB",
+   "pie": "contraste del pulso, mediana de 80 arreglos",
+   "rango": [
+    13.218089967542838,
+    14.575618480855056
+   ]
+  },
+  "fir_eq": {
+   "kicker": "pulso de banda ancha",
+   "titulo": "Ecualización",
+   "frases": [
+    "Una misma ganancia E(f) en los 16 filtros aplana el nivel.",
+    "El pulso llega con 10 % de error; sin ecualizar, 31 %."
+   ],
+   "formula": "nivel 0,95–1,00 Pa de 200 Hz a 4 kHz     costo: contraste del pulso 14,1 → 13,2 dB, entrada máxima 1,00 → 0,61 Pa",
+   "numero": 10.375960842543114,
+   "unidad": "%",
+   "nd": 0,
+   "pie": "error del pulso en la zona brillante (mediana)"
+  },
+  "resumen": {
+   "titulo": "De 0,1 a 15,5 dB con altavoces reales",
+   "lineas": [
+    "pinv 0,1 dB  →  Tikhonov 13,9 dB  →  robusto 15,5 dB  (1 kHz)",
+    "Señales 80 dB menores que con pinv, al mismo nivel.",
+    "A 125 Hz, en el 95 % de los arreglos ningún cono pasa Xmax (2,0 mm).",
+    "Con FIR y ecualización, error del pulso 10 %.",
+    "Con altavoces más parejos: 15,5–16,9 dB."
+   ]
+  }
+ },
+ "contraste_filas": {
+  "normal": {
+   "p5": -2.519349851521078,
+   "p50": -2.519349851521078,
+   "p95": -2.519349851521078
+  },
+  "pinv_nominal": {
+   "p5": 21.7953724533809,
+   "p50": 21.7953724533809,
+   "p95": 21.7953724533809
+  },
+  "pinv_real": {
+   "p5": -7.663414298139989,
+   "p50": 0.1320819243344367,
+   "p95": 3.357307713628512
+  },
+  "tikhonov_real": {
+   "p5": 11.867081635445649,
+   "p50": 13.856498252747654,
+   "p95": 15.853069845991895
+  },
+  "robust_real": {
+   "p5": 14.699574590330633,
+   "p50": 15.504773319827589,
+   "p95": 16.226561656443366
+  },
+  "xmax_125": {
+   "p5": 4.726199356897456,
+   "p50": 5.11936698797809,
+   "p95": 5.433697373724266
+  },
+  "sigma": [
+   15.504773319827589,
+   16.707045506482622,
+   16.833764145173397,
+   16.87595404298034
+  ],
+  "fir": {
+   "p5": 13.218089967542838,
+   "p50": 14.093693781428993,
+   "p95": 14.575618480855056
+  },
+  "fir_eq": {
+   "p5": 12.446873435127488,
+   "p50": 13.186131422138244,
+   "p95": 13.634179624932035
+  }
+ },
+ "escalas": {
+  "armonico_lim": 2.0,
+  "pulso_lim": 1.0,
+  "pulso_lentitud_etapas": 650.0,
+  "pulso_lentitud_inicio": 540.0,
+  "pulso_ventana_s": 0.01850000000000001
+ },
+ "conos": {
+  "factor": {
+   "pinv_nominal": 0.02,
+   "xmax_125": 4.0
+  },
+  "xmax_m": 0.002,
+  "excursion_pico_max_m": {
+   "pinv_nominal": 0.34078403452206263,
+   "xmax_125": 0.001757357129482035
+  }
+ },
+ "geometria_altavoz_m": {
+  "domo_d": 0.023078952220389637,
+  "cono_d": 0.04175680192433287,
+  "suspension_d": 0.06215215504932836,
+  "aro_d": 0.06765215504932837,
+  "k": 1.0734396381576574,
+  "d_efectivo": 0.051954478486830616
+ },
+ "duracion_s": 132.0,
+ "fps": 30
+}

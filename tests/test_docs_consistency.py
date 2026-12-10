@@ -358,3 +358,43 @@ def test_sigma_interval_matches_mismatch_study_and_audit():
     expected += [f"({_es(w[0]['max'] - w[0]['min'])} dB a 125 Hz)", f"({_es(w[1]['max'] - w[1]['min'])} dB a 2 kHz)"]
     missing = [e for e in expected if e not in text]
     assert not missing, f"auditoria.md §2g no cita estos valores: {missing}"
+
+
+def test_animation_stages_match_published_results():
+    """results/animacion/etapas.json (experiments/animacion_campo.py) usa las mismas cifras que los
+    resultados publicados: diseño de ejemplo, comparación de métodos, Xmax a 125 Hz e intervalo sobre σ_Bl."""
+    path = ROOT / "results" / "animacion" / "etapas.json"
+    st = {s["key"]: s for s in json.loads(path.read_text(encoding="utf-8"))["stages"]}
+    d = json.loads((ROOT / "results" / "diseno_pc68" / "diseno.json").read_text(encoding="utf-8"))
+    x = json.loads((ROOT / "results" / "diseno_pc68_xmax" / "diseno.json").read_text(encoding="utf-8"))
+    i = d["f_Hz"].index(1000.0)
+    pairs = [(st["pinv_nominal"]["AC_dB"]["p50"], d["comparison"]["pinv"][i]["nominal"]["AC_dB"]),
+             (st["pinv_real"]["AC_dB"]["p50"], d["comparison"]["pinv"][i]["actual"]["AC_dB"]["p50"]),
+             (st["tikhonov_real"]["AC_dB"]["p50"], d["comparison"]["tikhonov"][i]["actual"]["AC_dB"]["p50"]),
+             (st["robust_real"]["AC_dB"]["p50"], d["performance"][i]["actual"]["AC_dB"]["p50"]),
+             (st["xmax_125"]["AC_dB"]["p50"], x["performance"][0]["actual"]["AC_dB"]["p50"]),
+             (st["xmax_125"]["bright_rms_pa_p50"], x["performance"][0]["actual"]["bright_rms_pa"]["p50"])]
+    by = d["performance"][i]["sigma_interval"]["by_bank"]
+    pairs += [(st[f"sigma_{s}"]["AC_dB"]["p50"], by[f"pc68_sigma_bl_{s}"]["AC_dB_p50"]) for s in ("020", "050", "100")]
+    pairs.append((st["sigma_306"]["AC_dB"]["p50"], by["diseño"]["AC_dB_p50"]))
+    for a, b in pairs:
+        assert math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-9), (a, b)
+    e = json.loads(path.read_text(encoding="utf-8"))
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    ratio = 20 * math.log10(st["pinv_real"]["q_norm_1pa"] / st["robust_real"]["q_norm_1pa"])
+    for txt in (f"up to {max(st['pinv_nominal']['drive_db']):.0f} dB above plain radiation", f"about {ratio:.0f} dB less",
+                f"equivalent to β ≈ {e['beta_equivalente_robusto']:.3f}"):
+        assert txt in readme, txt
+    assert math.isclose(e["beta_oraculo"], json.loads((ROOT / "results" / "robustez_oraculo.json").read_text(
+        encoding="utf-8"))["oracle"]["pc68_sigma_bl_306"]["1000.0"]["tikhonov_oracle_beta"])
+    # etapas 8 y 9: mismos FIR y ecualización que results/fir_pc68 (filtros publicados)
+    fir = json.loads((ROOT / "results" / "fir_pc68" / "fir.json").read_text(encoding="utf-8"))
+    lv = [(b["fc_Hz"], b["bright_rms_pa"]["p50"]) for b in fir["third_octaves"]]
+    for (fa, a), (fb, b) in zip(st["fir_eq"]["level_third_eq"], lv):
+        assert fa == fb and math.isclose(a, b, rel_tol=1e-6)
+    assert math.isclose(st["fir_eq"]["max_input_pa"]["fir_eq"], fir["max_input"]["pa"], rel_tol=1e-6)
+    assert math.isclose(st["fir_eq"]["eq_max_boost_dB"], fir["eq"]["max_boost_dB"], rel_tol=1e-6)
+    assert st["fir"]["fir_max_abs_dAC_dB"] < 0.05 and st["fir_eq"]["eq_max_abs_dAC_dB"] < 0.05
+    assert e["fir"]["fir_eq"]["pulse_err_p50"] < e["fir"]["fir"]["pulse_err_p50"]
+    for txt in (f"{100 * e['fir']['fir']['pulse_err_p50']:.0f} % to {100 * e['fir']['fir_eq']['pulse_err_p50']:.0f} %",):
+        assert txt in readme, txt

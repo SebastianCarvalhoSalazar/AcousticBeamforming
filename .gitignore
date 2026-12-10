@@ -5,3 +5,5 @@ build/
 dist/
 .venv/
 *.mat.tmp
+results/animacion_pro/_cache/
+results/animacion_pro/revision/
