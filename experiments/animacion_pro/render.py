@@ -679,8 +679,8 @@ def etiquetas_escena(L, T, E, P, plano_actual):
     caja = CAJA_PORTADA if plano_actual.startswith("portada") else CAJA
     L.txt(min(p[0] + 10, caja[2] - 170), p[1] - 10, "zona brillante · 115°", 15, T["acento"], weight="semibold",
           va="bottom")
-    q = E.a_pantalla([[geo.sources[0, 0] - 0.12, 0.0, 0.0]])[0]
-    L.txt(q[0] - 6, q[1], "16 × PC68-4", 13.5, T["tinta_2"], ha="right", va="center")
+    q = E.a_pantalla([[0.0, 0.0, -0.09]])[0]  # bajo el centro del arreglo, sobre la pantalla
+    L.txt(q[0], q[1] + 4, "16 × PC68-4", 13.5, T["tinta_2"], ha="center", va="top")
     e = E.a_pantalla(E.esquinas_corte[:2]).mean(axis=0)
     L.txt(e[0], e[1] - 6, "plano del corte vertical (recuadro inferior)", 12, T["tinta_3"], ha="center", va="bottom")
 
@@ -875,7 +875,7 @@ FOTOGRAMAS = {"portada": None, "etapa1": ("normal", 8.0), "etapa2": ("pinv_nomin
 
 def t_de(nombre):
     if nombre == "portada":
-        return BLOQUES[1]["t0"] + 5.5
+        return BLOQUES[1]["t0"] + 2.5  # título completo y el pulso a mitad de camino hacia 115°
     k, tau = FOTOGRAMAS[nombre]
     b = next(b for b in BLOQUES if b["key"] == k)
     return b["t0"] + tau

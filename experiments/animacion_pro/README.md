@@ -63,7 +63,8 @@ Test: `tests/test_animacion_pro.py`.
 | 1920 × 1080 | 0,89 | 0,36 | ≈ 59 min |
 | 1280 × 720 | 0,57 | 0,20 | ≈ 38 min |
 
-720p ahorra cerca de un tercio del tiempo. La mayor parte del costo son los paneles de matplotlib, que no dependen
+Render real de este video con `--trabajos 2`: unos 40 min de reloj (≈ 1,1 s por cuadro en cada uno de los dos
+procesos). El MP4 resultante pesa 16 MB (132 s, 3960 cuadros). 720p ahorra cerca de un tercio del tiempo. La mayor parte del costo son los paneles de matplotlib, que no dependen
 mucho de la resolución. La preparación (cargar resultados, campos en caché, pulso) suma unos 2–3 min. Con
 `--trabajos 2` el tiempo de reloj baja, pero no a la mitad: los dos procesos comparten 4 CPU.
 
@@ -171,6 +172,8 @@ un rótulo que remite al recuadro.
     escala ±2.
   - El error crece con el gradiente del campo. Equivale a menos de 1 mm de posición subpíxel, con píxeles de unos
     5 mm en el plano.
+- **Lectura de vuelta (test b), pulso.** Frente a la síntesis con todos los bins del FIR, el error queda bajo la
+  tolerancia del test: mediana < 0,01 y máximo < 0,03, con la escala ±1 Pa por Pa.
 
 ### Texto y jerarquía
 
