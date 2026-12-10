@@ -62,9 +62,23 @@ abf-fir examples/fir_pc68.json -o results/fir_pc68   # FIR filters (CSV coeffici
 python experiments/fir_convergencia.py   # FIR length and window study
 python experiments/eq_rampa.py           # equalization ramp width study
 python experiments/animacion_campo.py    # animated pressure field, from uncontrolled radiation to the final design
+python experiments/animacion_pro/render.py   # 3D animation, 1080p30 (pip install -e ".[animacion]" and ffmpeg)
 ```
 
 ## Results
+
+**3D animation of the design** ([`results/animacion_pro/campo_pro.mp4`](results/animacion_pro/campo_pro.mp4), 1920 × 1080, 30 fps, 2 min 12 s, Spanish captions). The preview below has four short excerpts: the broadband pulse steered to 115°, robust pressure matching at 1 kHz, the cones moving against their Xmax at 125 Hz, and the FIR pulse. The preview is a reduced-palette GIF, so its colours are approximate. The MP4 is the reference: its colour scale is exact, and the test reads the field back from the rendered pixels and checks it against the model. Click the preview to open the video.
+
+<a href="results/animacion_pro/campo_pro.mp4"><img src="results/animacion_pro/vista_previa.gif" width="100%" alt="Excerpts of the 3D animation: broadband pulse steered to 115°, robust pressure matching at 1 kHz, cone excursion against Xmax at 125 Hz, FIR pulse"></a>
+
+It follows nine stages, from uncontrolled radiation to the FIR filters with equalization. Each stage shows the pressure field on the horizontal plane, a vertical section along the beam axis, the level on the receivers, each driver's signal and the contrast so far.
+
+- **Model.** The same far-field baffled-piston model as the rest of the repository: no room, no reflections and no edge diffraction.
+- **Near field.** The region closer to a driver than 10·max(a, ka²/2) is grey, because the model does not hold there.
+- **Scales.** The colour scale and the time scale are always on screen. The colour map is CET-D9, perceptually uniform with a neutral zero.
+- **Cones.** Cone motion is proportional to the computed excursion, and the exaggeration factor is shown.
+- **Checks.** Every number on screen is checked against the published results. The rendered field is checked against the model at control points: harmonic field and pulse (`tests/test_animacion_pro.py`).
+- **Details.** Design decisions and validation are in [`experiments/animacion_pro/README.md`](experiments/animacion_pro/README.md).
 
 **Animated pressure field** ([`results/animacion/campo.mp4`](results/animacion/campo.mp4), Spanish captions; one still per stage with `--still`). It walks through the project with the same model and data as the rest of the repository: uncontrolled radiation, the original unregularized pressure matching with ideal drivers, the same filter with real (simulated) drivers, Tikhonov, robust pressure matching, Xmax enforced at 125 Hz, the final design (σ_Bl = 30.6 %) evaluated at σ_Bl = 2–30.6 %, and the FIR filters with and without equalization. Each stage explains, step by step, what changes and why it improves: for example, the original filter needs neighbouring drivers in near phase opposition with signals up to 73 dB above plain radiation, so a few percent of driver spread leaves most of that energy uncancelled; the robust design asks about 80 dB less of the drivers for the same level, with a regularization equivalent to β ≈ 0.029, the same order as the best β chosen a posteriori. Two final stages show the implementable filters with a broadband pulse: the published 2048-tap FIR filters (the pulse travels through each driver's filter and is steered to 115°), then the same filters with the common equalization, which leaves the contrast at every frequency unchanged and brings the bright-zone level to 0.95–1.00 Pa from 200 Hz to 4 kHz; the pulse error at the bright zone drops from 31 % to 10 %. It shows the instantaneous pressure (normalized to the bright-zone level, or in Pa per Pa of input for the pulse) on the horizontal control plane and on a vertical plane 3.5 m from the baffle, the level on the 3 m receiver arc, the amplitude and phase of each driver's signal, and the median contrast of each stage. The stage numbers are checked against the published results (`tests/test_docs_consistency.py`). The region closer to a driver than 10·max(a, ka²/2) is grey: the far-field piston model does not hold there.
 

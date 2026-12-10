@@ -994,6 +994,20 @@ def main():
         s.unlink()
     lista.unlink()
     print(OUT / nombre)
+    if a.res == 1080:
+        vista_previa(OUT / nombre, OUT / "vista_previa.gif")
+
+
+def vista_previa(mp4: Path, gif: Path, tramos=((0, 4), (59, 62), (72.5, 75.5), (96, 100))):
+    """GIF para el README: el pulso del gancho, PM robusto, los conos frente a Xmax y el pulso con FIR.
+    Paleta reducida (colores aproximados); la referencia es el MP4."""
+    cad = ";".join(f"[0:v]trim={a_}:{b_},setpts=PTS-STARTPTS[t{i}]" for i, (a_, b_) in enumerate(tramos))
+    une = "".join(f"[t{i}]" for i in range(len(tramos)))
+    filtro = (f"{cad};{une}concat=n={len(tramos)}:v=1,fps=10,scale=800:-1:flags=lanczos,split[x][y];"
+              "[x]palettegen=max_colors=128:stats_mode=diff[p];[y][p]paletteuse=dither=bayer:bayer_scale=4")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp4), "-filter_complex", filtro, str(gif)],
+                   check=True)
+    print(gif)
 
 
 def storyboard(P) -> str:

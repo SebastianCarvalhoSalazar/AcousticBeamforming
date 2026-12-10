@@ -31,6 +31,8 @@ Opciones:
 Salidas en `results/animacion_pro/`:
 
 - `campo_pro.mp4`: H.264, yuv420p, sin audio.
+- `vista_previa.gif`: cuatro fragmentos de 14 s en total para el README principal. Tiene paleta reducida, así que
+  sus colores son aproximados; la referencia es el MP4.
 - `fotogramas/*.png`.
 - `storyboard.md`.
 - `textos.json`: manifiesto de todo número y texto en pantalla, que usa el test.
