@@ -1,0 +1,139 @@
+{
+ "k_rep": 41,
+ "stages": [
+  {
+   "key": "normal",
+   "title": "1. Radiación sin control",
+   "text": "Misma tensión y fase en los 16 altavoces: el haz sale perpendicular a la pantalla (90°), no hacia la zona brillante (115°).",
+   "f_Hz": 1000.0,
+   "AC_dB": {
+    "p5": -2.519349851521078,
+    "p50": -2.519349851521078,
+    "p95": -2.519349851521078
+   },
+   "bright_rms_pa_p50": 1350.0038521049034,
+   "nominal_only": true
+  },
+  {
+   "key": "pinv_nominal",
+   "title": "2. Método original: pressure matching sin regularizar (pinv)",
+   "text": "El método del código original, con la geometría del proyecto: con altavoces idénticos (nominales) concentra la energía en la zona brillante.",
+   "f_Hz": 1000.0,
+   "AC_dB": {
+    "p5": 21.7953724533809,
+    "p50": 21.7953724533809,
+    "p95": 21.7953724533809
+   },
+   "bright_rms_pa_p50": 0.9200246572603955,
+   "nominal_only": true
+  },
+  {
+   "key": "pinv_real",
+   "title": "3. El mismo filtro con altavoces reales (σ_Bl = 30,6 %)",
+   "text": "Las diferencias entre unidades (Bl, Mms, Cms, Rms, Re) bastan para destruir el control: H está mal condicionada.",
+   "f_Hz": 1000.0,
+   "AC_dB": {
+    "p5": -7.663414298139989,
+    "p50": 0.1320819243344367,
+    "p95": 3.357307713628512
+   },
+   "bright_rms_pa_p50": 737.1271080170424,
+   "nominal_only": false
+  },
+  {
+   "key": "tikhonov_real",
+   "title": "4. Regularización de Tikhonov (β = 10⁻³), altavoces reales",
+   "text": "Limitar el esfuerzo del arreglo recupera parte del contraste, con un β elegido a mano.",
+   "f_Hz": 1000.0,
+   "AC_dB": {
+    "p5": 11.867081635445649,
+    "p50": 13.856498252747654,
+    "p95": 15.853069845991895
+   },
+   "bright_rms_pa_p50": 0.8342242958615085,
+   "nominal_only": false
+  },
+  {
+   "key": "robust_real",
+   "title": "5. Pressure matching robusto, altavoces reales",
+   "text": "La regularización sale de la estadística de las ganancias de los altavoces (arreglos 0–39): sin ajustar parámetros.",
+   "f_Hz": 1000.0,
+   "AC_dB": {
+    "p5": 14.699574590330633,
+    "p50": 15.504773319827589,
+    "p95": 16.226561656443366
+   },
+   "bright_rms_pa_p50": 0.7477590102151488,
+   "nominal_only": false
+  },
+  {
+   "key": "xmax_125",
+   "title": "6. 125 Hz con Xmax = 2,0 mm impuesto",
+   "text": "A baja frecuencia el límite es la excursión del cono: el filtro se acota para que la excursión del percentil 95 quede en Xmax, y el nivel logrado baja.",
+   "f_Hz": 125.0,
+   "AC_dB": {
+    "p5": 4.726199356897456,
+    "p50": 5.11936698797809,
+    "p95": 5.433697373724266
+   },
+   "bright_rms_pa_p50": 0.20705615860731985,
+   "nominal_only": false
+  },
+  {
+   "key": "sigma_020",
+   "title": "7. Diseño final: σ_Bl = 30,6 %, desempeño como intervalo",
+   "text": "El mismo filtro robusto (diseñado con 30,6 %) evaluado con otro σ_Bl real: σ_Bl = 2 %.",
+   "f_Hz": 1000.0,
+   "AC_dB": {
+    "p5": 16.802203256152946,
+    "p50": 16.87595404298034,
+    "p95": 16.918491456547844
+   },
+   "bright_rms_pa_p50": 0.7350583488538425,
+   "nominal_only": false,
+   "sigma_bl": 0.02
+  },
+  {
+   "key": "sigma_050",
+   "title": "7. Diseño final: σ_Bl = 30,6 %, desempeño como intervalo",
+   "text": "El mismo filtro robusto (diseñado con 30,6 %) evaluado con otro σ_Bl real: σ_Bl = 5 %.",
+   "f_Hz": 1000.0,
+   "AC_dB": {
+    "p5": 16.756629977951224,
+    "p50": 16.833764145173397,
+    "p95": 16.90024813438349
+   },
+   "bright_rms_pa_p50": 0.7352797321493062,
+   "nominal_only": false,
+   "sigma_bl": 0.05
+  },
+  {
+   "key": "sigma_100",
+   "title": "7. Diseño final: σ_Bl = 30,6 %, desempeño como intervalo",
+   "text": "El mismo filtro robusto (diseñado con 30,6 %) evaluado con otro σ_Bl real: σ_Bl = 10 %.",
+   "f_Hz": 1000.0,
+   "AC_dB": {
+    "p5": 16.458294296766947,
+    "p50": 16.707045506482622,
+    "p95": 16.85115760278557
+   },
+   "bright_rms_pa_p50": 0.7308845991221944,
+   "nominal_only": false,
+   "sigma_bl": 0.1
+  },
+  {
+   "key": "sigma_306",
+   "title": "7. Diseño final: σ_Bl = 30,6 %, desempeño como intervalo",
+   "text": "El mismo filtro robusto (diseñado con 30,6 %) evaluado con otro σ_Bl real: σ_Bl = 30,6 %.",
+   "f_Hz": 1000.0,
+   "AC_dB": {
+    "p5": 14.699574590330633,
+    "p50": 15.504773319827589,
+    "p95": 16.226561656443366
+   },
+   "bright_rms_pa_p50": 0.7477590102151488,
+   "nominal_only": false,
+   "sigma_bl": 0.306
+  }
+ ]
+}

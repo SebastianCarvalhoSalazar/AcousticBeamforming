@@ -61,9 +61,12 @@ abf-design examples/diseno_pc68_xmax.json -o results/diseno_pc68_xmax   # same, 
 abf-fir examples/fir_pc68.json -o results/fir_pc68   # FIR filters (CSV coefficients, report, figure)
 python experiments/fir_convergencia.py   # FIR length and window study
 python experiments/eq_rampa.py           # equalization ramp width study
+python experiments/animacion_campo.py    # animated pressure field, from uncontrolled radiation to the final design
 ```
 
 ## Results
+
+**Animated pressure field** ([`results/animacion/campo.mp4`](results/animacion/campo.mp4), Spanish captions; one still per stage with `--still`). It walks through the project with the same model and data as the rest of the repository: uncontrolled radiation, the original unregularized pressure matching with ideal drivers, the same filter with real (simulated) drivers, Tikhonov, robust pressure matching, Xmax enforced at 125 Hz, and the final design (σ_Bl = 30.6 %) evaluated at σ_Bl = 2–30.6 %. It shows the instantaneous pressure, normalized to the bright-zone level, on the horizontal control plane and on a vertical plane 3.5 m from the baffle, plus the level on the 3 m receiver arc and the median contrast of each stage. The stage numbers are checked against the published results (`tests/test_docs_consistency.py`). The region closer to a driver than 10·max(a, ka²/2) is grey: the far-field piston model does not hold there.
 
 **Contrast and reproduction error versus driver spread.** Sixteen simulated Dayton PC68-4 drivers; solid line: median over 80 simulated arrays, band: 5th–95th percentiles, dashed: nominal sources. Written by `experiments/variabilidad_ts.py`.
 

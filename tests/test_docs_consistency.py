@@ -358,3 +358,24 @@ def test_sigma_interval_matches_mismatch_study_and_audit():
     expected += [f"({_es(w[0]['max'] - w[0]['min'])} dB a 125 Hz)", f"({_es(w[1]['max'] - w[1]['min'])} dB a 2 kHz)"]
     missing = [e for e in expected if e not in text]
     assert not missing, f"auditoria.md §2g no cita estos valores: {missing}"
+
+
+def test_animation_stages_match_published_results():
+    """results/animacion/etapas.json (experiments/animacion_campo.py) usa las mismas cifras que los
+    resultados publicados: diseño de ejemplo, comparación de métodos, Xmax a 125 Hz e intervalo sobre σ_Bl."""
+    path = ROOT / "results" / "animacion" / "etapas.json"
+    st = {s["key"]: s for s in json.loads(path.read_text(encoding="utf-8"))["stages"]}
+    d = json.loads((ROOT / "results" / "diseno_pc68" / "diseno.json").read_text(encoding="utf-8"))
+    x = json.loads((ROOT / "results" / "diseno_pc68_xmax" / "diseno.json").read_text(encoding="utf-8"))
+    i = d["f_Hz"].index(1000.0)
+    pairs = [(st["pinv_nominal"]["AC_dB"]["p50"], d["comparison"]["pinv"][i]["nominal"]["AC_dB"]),
+             (st["pinv_real"]["AC_dB"]["p50"], d["comparison"]["pinv"][i]["actual"]["AC_dB"]["p50"]),
+             (st["tikhonov_real"]["AC_dB"]["p50"], d["comparison"]["tikhonov"][i]["actual"]["AC_dB"]["p50"]),
+             (st["robust_real"]["AC_dB"]["p50"], d["performance"][i]["actual"]["AC_dB"]["p50"]),
+             (st["xmax_125"]["AC_dB"]["p50"], x["performance"][0]["actual"]["AC_dB"]["p50"]),
+             (st["xmax_125"]["bright_rms_pa_p50"], x["performance"][0]["actual"]["bright_rms_pa"]["p50"])]
+    by = d["performance"][i]["sigma_interval"]["by_bank"]
+    pairs += [(st[f"sigma_{s}"]["AC_dB"]["p50"], by[f"pc68_sigma_bl_{s}"]["AC_dB_p50"]) for s in ("020", "050", "100")]
+    pairs.append((st["sigma_306"]["AC_dB"]["p50"], by["diseño"]["AC_dB_p50"]))
+    for a, b in pairs:
+        assert math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-9), (a, b)
