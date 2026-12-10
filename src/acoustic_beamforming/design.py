@@ -41,7 +41,8 @@ Configuración:
       "n_estimation": 40,
       "compare": ["pinv", "tikhonov"],
       "limits": {"voltage_rms": null, "xmax_m": null},
-      "enforce_limits": false
+      "enforce_limits": false,
+      "evaluation_banks": ["data/source_banks/pc68_sigma_bl_020.npz"]
     }
 
 ``sources`` y ``receivers`` también aceptan ``{"points": [[x, y, z], ...]}`` (m), y ``bright``
@@ -62,6 +63,17 @@ Cuando una cota está activa, el nivel logrado queda por debajo del objetivo: es
 permiten los límites con el menor error esperado. ``baseline_scaled`` evalúa la alternativa simple
 (el filtro sin restricción, escalado hasta que quepa en las mismas cotas) para comparar.
 ``at_limit`` (con cualquier límite dado) es la ganancia máxima que los respeta y el nivel que da.
+
+**Desempeño como intervalo sobre σ** (``"evaluation_banks": [ruta, ...]``, opcional): cuando la
+dispersión de un parámetro no está verificada (σ_Bl, bloqueo B2 de AcousticSourceModeling), el filtro
+se diseña con el banco de ``bank`` y se evalúa, **sin rediseñar**, en los arreglos de evaluación
+``[n_estimation, n)`` de cada banco adicional. Los bancos deben compartir frecuencias, radio, aire,
+vg, U_nominal y parámetros nominales con el de diseño; solo pueden cambiar los σ y la semilla. Para
+cada banda, ``sigma_interval`` da, por banco, la mediana del contraste, del error de reproducción y
+del nivel en la zona brillante y el percentil 95 de la excursión pico del filtro tal como se diseñó
+(sin la ganancia ``at_target``), y el mínimo y el máximo de cada uno sobre el banco de diseño y los
+adicionales. El intervalo describe la sensibilidad a un σ desconocido dentro del barrido; no es un
+intervalo de confianza.
 
 Uso: ``python -m acoustic_beamforming.design config.json [-o directorio]``
 """
@@ -185,6 +197,32 @@ def _evaluate(q, H, geo: Geometry, p_t, gains) -> dict:
     }
 
 
+INTERVAL_KEYS = ("AC_dB_p50", "err_all_p50", "bright_rms_pa_p50", "excursion_p95_max_unit_m")
+
+
+def _check_compatible(bank: SourceBank, other: SourceBank, label: str, n_estimation: int) -> None:
+    """Un banco de evaluación solo puede diferir del de diseño en los σ y la semilla."""
+    same = (other.u.shape[1:] == bank.u.shape[1:] and np.array_equal(other.f, bank.f)
+            and other.radius == bank.radius and other.vg == bank.vg
+            and np.array_equal(other.u_nominal, bank.u_nominal)
+            and other.metadata.get("air") == bank.metadata.get("air")
+            and other.metadata.get("nominal") == bank.metadata.get("nominal"))
+    if not same:
+        raise ValueError(f"banco de evaluación {label}: frecuencias, fuentes, radio, aire, vg, U_nominal o "
+                         "parámetros nominales distintos de los del banco de diseño")
+    if other.u.shape[0] <= n_estimation:
+        raise ValueError(f"banco de evaluación {label}: tiene {other.u.shape[0]} arreglos y n_estimation es "
+                         f"{n_estimation}; no quedan arreglos de evaluación")
+
+
+def _interval_point(q, H, geo: Geometry, p_t, gains, w: float, sd: float) -> dict:
+    a = _evaluate(q, H, geo, p_t, gains)["actual"]
+    x = np.sqrt(2) * np.abs(gains * q) / (w * sd)
+    return {"AC_dB_p50": a["AC_dB"]["p50"], "err_all_p50": a["err_all"]["p50"],
+            "bright_rms_pa_p50": a["bright_rms_pa"]["p50"],
+            "excursion_p95_max_unit_m": float(np.percentile(x.max(axis=1), 95))}
+
+
 @dataclass
 class ArrayDesign:
     f: NDArray[np.float64]
@@ -211,7 +249,8 @@ class ArrayDesign:
 def design_array(bank: SourceBank, geo: Geometry, target_pa: float, method: str = "robust",
                  beta: float = 0.0, n_estimation: int = 40, compare: tuple[str, ...] = (),
                  limits: Mapping[str, float | None] | None = None,
-                 enforce_limits: bool = False) -> ArrayDesign:
+                 enforce_limits: bool = False,
+                 evaluation_banks: Mapping[str, SourceBank] | None = None) -> ArrayDesign:
     if method not in METHODS or any(m not in METHODS for m in compare):
         raise ValueError(f"métodos válidos: {', '.join(METHODS)}")
     if target_pa <= 0:
@@ -230,6 +269,11 @@ def design_array(bank: SourceBank, geo: Geometry, target_pa: float, method: str 
         if method not in ("robust", "tikhonov"):
             raise ValueError("enforce_limits solo está disponible para los métodos robust y tikhonov")
     est, ev = slice(0, n_estimation), slice(n_estimation, None)
+    evaluation_banks = dict(evaluation_banks or {})
+    for label, other in evaluation_banks.items():
+        _check_compatible(bank, other, label, n_estimation)
+    design_label = "diseño"
+    ev_gains = {design_label: None, **{k: b.gains[ev] for k, b in evaluation_banks.items()}}
     mu_f, var_f = bank.gain_statistics(est)
     g95_f = np.percentile(np.abs(bank.gains[est]).max(axis=1), 95, axis=0)  # [n_f]
     gains = bank.gains[ev]
@@ -283,6 +327,15 @@ def design_array(bank: SourceBank, geo: Geometry, target_pa: float, method: str 
                              "bright_rms_pa_p50": float(k_l * e["actual"]["bright_rms_pa"]["p50"])}
         if bound is not None:
             e["bounded"] = bound
+        if evaluation_banks:
+            by = {k: (_interval_point(q, H, geo, p_t, g[:, :, i], w, sd) if g is not None else
+                      {"AC_dB_p50": e["actual"]["AC_dB"]["p50"], "err_all_p50": e["actual"]["err_all"]["p50"],
+                       "bright_rms_pa_p50": e["actual"]["bright_rms_pa"]["p50"],
+                       "excursion_p95_max_unit_m": x95})
+                  for k, g in ev_gains.items()}
+            e["sigma_interval"] = {"by_bank": by, **{m: {"min": min(v[m] for v in by.values()),
+                                                         "max": max(v[m] for v in by.values())}
+                                                     for m in INTERVAL_KEYS}}
         perf.append(e)
         for m in compare:
             comp[m].append({"f_Hz": float(f), **_evaluate(_solve(m, H, geo, p_t, mu_f[i], float(var_f[i]), beta),
@@ -324,6 +377,15 @@ def design_array(bank: SourceBank, geo: Geometry, target_pa: float, method: str 
             "modelo lineal: válido mientras la excursión sea pequeña frente a Xmax",
             "desempeño 'actual': percentiles sobre arreglos simulados, no medidos; dependen de los σ del banco"],
     }
+    if evaluation_banks:
+        report["evaluation_banks"] = [{"label": design_label, "sigma_rel": meta.get("sigma_rel"),
+                                       "seed": meta.get("seed")}] + [
+            {"label": k, "sigma_rel": b.metadata.get("sigma_rel"), "seed": b.metadata.get("seed")}
+            for k, b in evaluation_banks.items()]
+        report["assumptions"].append(
+            "intervalo sobre σ: el filtro se diseña con el banco de diseño y se evalúa sin rediseñar en cada "
+            "banco adicional; describe la sensibilidad a un σ no verificado dentro del barrido, no es un "
+            "intervalo de confianza")
     return ArrayDesign(bank.f, V, Q, perf, comp, warn, report)
 
 
@@ -331,11 +393,21 @@ def design_from_config(config: Mapping[str, Any], base_dir: str | Path = ".") ->
     p = Path(config["bank"])
     bank = load_source_bank(p if p.is_absolute() else Path(base_dir) / p)
     geo = geometry_from_config(config["geometry"])
+    extra = {}
+    for b in config.get("evaluation_banks", []):
+        pb = Path(b)
+        if pb.stem in extra or pb.stem == "diseño":
+            raise ValueError(f"evaluation_banks: nombre repetido o reservado: {pb.stem}")
+        extra[pb.stem] = load_source_bank(pb if pb.is_absolute() else Path(base_dir) / pb)
     d = design_array(bank, geo, float(config["target_pa"]), config.get("method", "robust"),
                      float(config.get("beta", 0.0)), int(config.get("n_estimation", 40)),
                      tuple(config.get("compare", ())), config.get("limits"),
-                     bool(config.get("enforce_limits", False)))
+                     bool(config.get("enforce_limits", False)), extra)
     d.report["bank"] = str(config["bank"])
+    if extra:
+        d.report["evaluation_banks"][0]["bank"] = str(config["bank"])
+        for entry, b in zip(d.report["evaluation_banks"][1:], config["evaluation_banks"]):
+            entry["bank"] = str(b)
     if "note" in config:
         d.report["note"] = str(config["note"])
     return d
@@ -358,6 +430,12 @@ def plot(design: ArrayDesign, path: str | Path) -> None:
         hi = [e["actual"]["AC_dB"]["p95"] for e in perf]
         axes[0].semilogx(f, med, color=colors[m], lw=2, label=labels[m])
         axes[0].fill_between(f, lo, hi, color=colors[m], alpha=0.15, lw=0)
+    if "sigma_interval" in design.performance[0]:
+        lo = [e["sigma_interval"]["AC_dB_p50"]["min"] for e in design.performance]
+        hi = [e["sigma_interval"]["AC_dB_p50"]["max"] for e in design.performance]
+        c0 = colors[design.report["method"]]
+        axes[0].semilogx(f, lo, color=c0, lw=1, ls=":", label="mediana, mín.–máx. sobre σ")
+        axes[0].semilogx(f, hi, color=c0, lw=1, ls=":")
     if design.report.get("enforce_limits"):
         axes[0].semilogx(f, [e["bounded"]["baseline_scaled"]["AC_dB"]["p50"] for e in design.performance],
                          color="#999999", lw=1.5, ls="--", label="filtro sin límites, escalado")
@@ -408,11 +486,17 @@ def plot(design: ArrayDesign, path: str | Path) -> None:
         ax.grid(True, which="major", color="#dddddd", lw=0.5)
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
-    fig.text(0.5, 0.005, f"Fuentes reales: mediana y percentiles 5–95 sobre {design.report['n_evaluation']} arreglos "
-             f"simulados no usados en el diseño. Objetivo {design.report['target_pa']:g} Pa RMS en la zona brillante. "
-             "Gris: por encima de c/(2d), aliasing espacial posible.",
-             ha="center", fontsize=8, color="#666666")
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    note = (f"Fuentes reales: mediana y percentiles 5–95 sobre {design.report['n_evaluation']} arreglos "
+            f"simulados no usados en el diseño. Objetivo {design.report['target_pa']:g} Pa RMS en la zona brillante. "
+            "Gris: por encima de c/(2d), aliasing espacial posible.")
+    if "evaluation_banks" in design.report:
+        sb = ", ".join(f"{100 * b['sigma_rel']['bl']:g} %" if (b.get("sigma_rel") or {}).get("bl") is not None
+                      else b["label"] for b in sorted(design.report["evaluation_banks"],
+                                                      key=lambda b: (b.get("sigma_rel") or {}).get("bl") or 0))
+        note += (f"\nPunteado: mínimo y máximo de la mediana del contraste al evaluar el mismo filtro en bancos con "
+                 f"σ_Bl = {sb} (sensibilidad, no intervalo de confianza).")
+    fig.text(0.5, 0.005, note, ha="center", fontsize=8, color="#666666")
+    fig.tight_layout(rect=(0, 0.07 if "evaluation_banks" in design.report else 0.04, 1, 1))
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
@@ -445,6 +529,16 @@ def main(argv: list[str] | None = None) -> ArrayDesign:
             print(head + f"para el objetivo: {e['at_target']['gain_dB']:+5.1f} dB, "
                   f"Vmax {e['at_target']['voltage_max_rms']:7.3g} V, "
                   f"x95 {1000 * e['at_target']['excursion_p95_max_unit_m']:7.3g} mm")
+    if "evaluation_banks" in d.report:
+        print("  intervalo sobre σ (mismo filtro, mín.–máx. de la mediana sobre los bancos "
+              + ", ".join(b["label"] for b in d.report["evaluation_banks"]) + "):")
+        for e in d.performance:
+            s = e["sigma_interval"]
+            print(f"  {e['f_Hz']:>7g} Hz  AC {s['AC_dB_p50']['min']:5.1f} – {s['AC_dB_p50']['max']:5.1f} dB   "
+                  f"error {s['err_all_p50']['min']:.3f} – {s['err_all_p50']['max']:.3f}   "
+                  f"nivel {s['bright_rms_pa_p50']['min']:.2f} – {s['bright_rms_pa_p50']['max']:.2f} Pa   "
+                  f"x95 {1000 * s['excursion_p95_max_unit_m']['min']:.3g} – "
+                  f"{1000 * s['excursion_p95_max_unit_m']['max']:.3g} mm")
     for w in d.warnings:
         print(f"  ⚠ {w}")
     return d

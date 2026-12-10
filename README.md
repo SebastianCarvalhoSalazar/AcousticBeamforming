@@ -44,6 +44,7 @@ The original script is archived in [`legacy/`](legacy/README.md) (tag `v0-legacy
 - **Metrics**: acoustic contrast, reproduction error and array effort.
 - **Array design tool** (`design`, CLI `abf-design`): from a source bank and a JSON config (geometry, bright zone, target level, method), it writes per-driver complex voltage filters and the expected performance on simulated arrays not used in the design: contrast, achieved level, the gain needed to reach the target, and the voltage and cone excursion that gain requires. It warns about spatial aliasing, the far-field limit, and voltage or Xmax limits when given.
 - **Xmax and voltage as design constraints** (`"enforce_limits": true`): instead of only warning, each filter minimizes the same expected error with a per-driver amplitude bound, solved as a convex problem (accelerated projected gradient). It is checked against an independent optimizer and the optimality (KKT) conditions.
+- **Performance as an interval over an unverified spread** (`"evaluation_banks"`): the filter designed with one bank is evaluated, without redesign, on held-out arrays of other banks that differ only in their spreads, and the report gives the minimum and maximum of the median contrast, reproduction error, achieved level and 95th-percentile excursion. The examples design with σ_Bl = 30.6 % and evaluate at 2, 5, 10 and 30.6 %: the 30.6 % bank gives the lowest contrast and the highest error in all 16 bands, and with Xmax enforced the excursion stays within the 2.0 mm spec in all four banks. This is a sensitivity range, not a confidence interval (`docs/auditoria.md` §2g).
 - **Implementable FIR filters** (`fir`, CLI `abf-fir`): one time-domain filter per driver, ready for an audio processor, by frequency sampling of the design on an FFT grid. The assumptions are explicit and configurable: 48 kHz, a 125 Hz – 4 kHz control band, 2048 taps (21.3 ms latency), a Tukey window, and a common equalization that flattens the bright-zone level from 200 Hz (`eq_low_hz`, `null` to turn it off). The equalization is the same gain for every driver, so it leaves contrast unchanged. The report compares the FIR with the ideal per-frequency design on held-out arrays, and gives out-of-band gain, cone excursion, the maximum input level that keeps the excursion within Xmax, and that level for other equalization start frequencies.
 
 Real loudspeaker sources come from AcousticSourceModeling through the file contract in [`docs/integracion.md`](docs/integracion.md).
@@ -52,6 +53,9 @@ Real loudspeaker sources come from AcousticSourceModeling through the file contr
 python -m pip install -e ".[dev]"
 python -m pytest -q
 python experiments/variabilidad_ts.py     # writes results/
+python experiments/sigma_bl_desajuste.py  # cost of assuming the wrong Bl spread
+python experiments/altavoces_v4.py        # same design with other drivers (PC83-4, PS95-8)
+python experiments/figuras_b2_v4.py       # figures of the two studies above, drawn from their JSON
 abf-design examples/diseno_pc68.json -o results/diseno_pc68   # array design example
 abf-design examples/diseno_pc68_xmax.json -o results/diseno_pc68_xmax   # same, with Xmax enforced
 abf-fir examples/fir_pc68.json -o results/fir_pc68   # FIR filters (CSV coefficients, report, figure)
@@ -64,6 +68,14 @@ python experiments/eq_rampa.py           # equalization ramp width study
 **Contrast and reproduction error versus driver spread.** Sixteen simulated Dayton PC68-4 drivers; solid line: median over 80 simulated arrays, band: 5th–95th percentiles, dashed: nominal sources. Written by `experiments/variabilidad_ts.py`.
 
 <img src="results/variabilidad_ts.png" width="100%" alt="Acoustic contrast and reproduction error for four design methods and four driver spreads">
+
+**Cost of assuming the wrong Bl spread.** Robust design computed with one assumed σ_Bl and evaluated on arrays with another; worst case over the true spreads of the sweep (2, 5, 10 and 30.6 %). The thesis spreads are not verified (AcousticSourceModeling, blocker B2). Drawn by `experiments/figuras_b2_v4.py` from `results/sigma_bl_desajuste.json`.
+
+<img src="results/sigma_bl_desajuste.png" width="100%" alt="Worst-case increase of reproduction error and worst-case contrast change for four assumed Bl spreads">
+
+**Same array with other drivers.** Robust design with the datasheet Xmax of each driver, 100 mm spacing; the dotted line is the PC68-4 at the project spacing of 89 mm. Same assumed spreads and seed for every bank. Drawn by `experiments/figuras_b2_v4.py` from `results/altavoces_v4.json`.
+
+<img src="results/altavoces_v4.png" width="100%" alt="Contrast, maximum level before Xmax and drive voltage for four driver banks">
 
 **Array design example** (`abf-design examples/diseno_pc68.json`): contrast of three methods with real (simulated) sources, the drive voltage per driver and the cone excursion needed to reach 1 Pa in the bright zone. Grey: above c/(2d), where spatial aliasing is possible.
 

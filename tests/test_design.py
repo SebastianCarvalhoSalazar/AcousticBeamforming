@@ -13,6 +13,10 @@ Lo que se verifica:
    cambia; y el diseño acotado mejora la alternativa de escalar el filtro sin restricción.
    Estas pruebas usan Xmax = 1 mm, un valor de prueba para que la cota actúe en tres bandas; el del
    PC68-4 según su ficha técnica es 2,0 mm (examples/diseno_pc68_xmax.json).
+9. Intervalo sobre σ (``evaluation_banks``): evaluar en el propio banco de diseño reproduce el
+   desempeño principal; el filtro no cambia; mín. y máx. acotan los valores por banco; bancos
+   incompatibles o sin arreglos de evaluación son un error. La coincidencia con el experimento
+   independiente ``sigma_bl_desajuste.py`` se verifica en ``test_docs_consistency.py``.
 """
 
 import csv
@@ -215,3 +219,45 @@ def test_enforce_limits_errors(bank, geo):
         design_array(bank, geo, 1.0, enforce_limits=True)
     with pytest.raises(ValueError, match="robust y tikhonov"):
         design_array(bank, geo, 1.0, "pinv", limits={"xmax_m": 1e-3}, enforce_limits=True)
+
+
+def _same_bank_with(bank, **changes):
+    import dataclasses
+    return dataclasses.replace(bank, **changes)
+
+
+def test_sigma_interval_on_design_bank_reproduces_performance(bank, geo, design):
+    d = design_array(bank, geo, 1.0, "robust", n_estimation=40, evaluation_banks={"copia": bank})
+    np.testing.assert_array_equal(d.q, design.q)
+    for e in d.performance:
+        a, b = e["sigma_interval"]["by_bank"]["copia"], e["sigma_interval"]["by_bank"]["diseño"]
+        assert a == pytest.approx(b, rel=1e-12)
+        assert b["AC_dB_p50"] == e["actual"]["AC_dB"]["p50"]
+        assert b["excursion_p95_max_unit_m"] == e["excursion_peak_m"]["p95_max_unit"]
+    assert [x["label"] for x in d.report["evaluation_banks"]] == ["diseño", "copia"]
+
+
+def test_sigma_interval_bounds_and_filter_unchanged(bank, geo, design):
+    other = load_source_bank(ROOT / "data" / "source_banks" / "pc68_sigma_bl_020.npz")
+    d = design_array(bank, geo, 1.0, "robust", n_estimation=40, evaluation_banks={"s2": other})
+    np.testing.assert_array_equal(d.voltage, design.voltage)  # evaluar no rediseña
+    for e in d.performance:
+        s = e["sigma_interval"]
+        for k in ("AC_dB_p50", "err_all_p50", "bright_rms_pa_p50", "excursion_p95_max_unit_m"):
+            vals = [v[k] for v in s["by_bank"].values()]
+            assert s[k]["min"] == min(vals) and s[k]["max"] == max(vals)
+    assert design.report.get("evaluation_banks") is None and "sigma_interval" not in design.performance[0]
+
+
+def test_sigma_interval_errors(bank, geo):
+    with pytest.raises(ValueError, match="distintos"):
+        design_array(bank, geo, 1.0, evaluation_banks={"x": _same_bank_with(bank, radius=bank.radius * 1.01)})
+    nominal = dict(bank.metadata, nominal={**bank.metadata["nominal"], "bl": 1.0})
+    with pytest.raises(ValueError, match="distintos"):
+        design_array(bank, geo, 1.0, evaluation_banks={"x": _same_bank_with(bank, metadata=nominal)})
+    with pytest.raises(ValueError, match="no quedan arreglos"):
+        design_array(bank, geo, 1.0, n_estimation=40, evaluation_banks={"x": _same_bank_with(bank, u=bank.u[:40])})
+    cfg = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+    cfg["evaluation_banks"] = [cfg["evaluation_banks"][0]] * 2
+    with pytest.raises(ValueError, match="repetido"):
+        design_from_config(cfg, EXAMPLE.parent)

@@ -39,6 +39,8 @@ Conclusiones, todas condicionadas a los σ supuestos y al modelo sin acoplamient
    - Con σ real de 2 %, diseñar suponiendo 30,6 % sube el error de 0,181 a 0,205 (+13 %).
    - Con σ real de 30,6 %, diseñar suponiendo 2 % lo sube de 0,258 a 0,371 (+44 %).
    - Conviene una estimación conservadora de σ.
+   - En las 16 bandas (`experiments/sigma_bl_desajuste.py` → `results/sigma_bl_desajuste.json`), con el peor caso sobre los σ reales del barrido: diseñar con 2 % puede subir el error hasta +107,55 % (800 Hz) y bajar la mediana del contraste hasta 3,16 dB; con 5 %, +67,45 % y 2,18 dB. Diseñar con 10 % o con 30,6 % es casi equivalente: peor arrepentimiento de 23,9 y 24,36 %, y pérdida de contraste de 0,89 y 0,96 dB. Con 30,6 % el peor caso es menor entre 200 Hz y 1 kHz; con 10 %, entre 1,25 y 4 kHz (a 2 kHz, sobreestimar cuesta +24,4 % y subestimar +12,1 %, al revés que a 1 kHz). Figura: `results/sigma_bl_desajuste.png` (`experiments/figuras_b2_v4.py`, que solo dibuja el JSON).
+   - Lectura para el bloqueo B2 de AcousticSourceModeling (σ_Bl sin verificar; las lecturas compatibles con la tabla de la tesis van de ≈ 3 a ≈ 31 %): mientras el σ supuesto esté entre 10 y 30,6 %, los filtros cambian poco. Lo que sí depende del σ real es el desempeño que se puede prometer, que conviene informar como un intervalo sobre el barrido y no con un solo σ. Los demás σ (Re, Mms, Cms, Rms) siguen siendo los de la tesis, sin verificar. El autor decidió el 2026-12-10 diseñar con 30,6 % e informar el desempeño como intervalo: §2g.
 4. **ACC logra el mayor contraste nominal, pero es el más sensible a la variabilidad.** A 250 Hz y σ_Bl = 30,6 % cae de 8,8 a 1,5 dB. Su error de reproducción es alto por construcción, porque no controla la fase en la zona brillante.
 5. **Arriba de c/(2d) = 1,93 kHz hay aliasing espacial.** El contraste cae a 10–11 dB en 3,15–4 kHz para todos los métodos. Es un límite de la geometría, no de los algoritmos.
 
@@ -222,9 +224,61 @@ Desde 250 Hz el límite lo pone la parte sin ecualizar, cerca de la resonancia: 
 - **Variación entre unidades.** La ecualización corrige la mediana. La dispersión entre unidades (p5–p95 de hasta 3,8 dB) no se corrige con una ganancia común.
 - **Datos de entrada.** Se calcula con arreglos simulados en campo libre. En una instalación real habría que calcularla con la respuesta medida en sitio.
 
+## 2f. Diseño con otros altavoces (verificación V4 de AcousticSourceModeling)
+
+**Pregunta.** ¿Cuánto depende el diseño del altavoz elegido? AcousticSourceModeling ajustó el modelo TS + LR2 a las impedancias que publica Dayton Audio para el PC68-4, el PC83-4 y el PS95-8 (verificación V2, error relativo RMS de |Z| < 5 %) y generó un banco para cada uno con los mismos σ (tesis, sin verificar) y la misma semilla (`experiments/bancos_v4.py` de ese repositorio).
+
+**Método.** `experiments/altavoces_v4.py` → `results/altavoces_v4.json`. El diseño de `examples/diseno_pc68_xmax.json` (PM robusto, objetivo 1 Pa, 16 fuentes) con el Xmax de la ficha de cada altavoz impuesto: 2,0, 2,0 y 2,5 mm, sin criterio de distorsión declarado. Dos separaciones, según el tamaño exterior que dan los dibujos de las fichas: 89 mm, la del proyecto, donde caben el PC68-4 (68 mm) y el PC83-4 (83 mm), y 100 mm, donde cabe también el PS95-8 (Ø 98,2 mm). Se incluye el PC68-4 medido por el proyecto (banco `pc68_sigma_bl_306`). Figura: `results/altavoces_v4.png` (`experiments/figuras_b2_v4.py`, que solo dibuja el JSON).
+
+**Resultados con d = 100 mm** (mediana sobre los 80 arreglos de evaluación):
+
+| | PC68-4 (REW, proyecto) | PC68-4 (Dayton) | PC83-4 | PS95-8 |
+|---|---|---|---|---|
+| Contraste a 1 kHz | 16,42 dB | 16,42 dB | 16,43 dB | 16,42 dB |
+| Nivel máximo antes de Xmax a 160 Hz | 0,325 Pa | 0,314 Pa | 0,523 Pa (+4,42 dB) | 0,594 Pa (+5,53 dB) |
+| Tensión para 1 Pa a 1 kHz | 2,72 V | 2,05 V | 1,94 V | 2,24 V |
+
+Lectura, condicionada a los σ supuestos y al modelo sin acoplamiento mutuo:
+
+1. **El contraste no depende del altavoz, sino de la geometría.** Con la misma separación, los cuatro bancos dan el mismo contraste a 0,02 dB de diferencia a 1 kHz. Pasar de 89 a 100 mm lo sube de 15,51 a 16,42 dB (PC68-4, Dayton), pero baja el límite de aliasing espacial de 1928 a 1716 Hz. Que el contraste coincida es en parte una consecuencia del supuesto: los cuatro bancos tienen los mismos σ relativos.
+2. **El altavoz más grande da más nivel en graves.** A 160 Hz, el nivel máximo que permite Xmax es 4,42 dB mayor con el PC83-4 y 5,53 dB mayor con el PS95-8 que con el PC68-4. A 125 Hz ninguno llega cerca de 1 Pa: con el filtro escalado hasta el objetivo, la excursión sería de 7,5 a 9,5 mm, frente a 2–2,5 mm de Xmax.
+3. **El tamaño fija la geometría.** El PS95-8 no cabe con 89 mm. Ganar nivel en graves con un altavoz mayor obliga a separar más las fuentes y a aceptar aliasing desde una frecuencia más baja.
+4. **Las dos unidades del PC68-4 difieren en sensibilidad, no en contraste.** La medida por el proyecto necesita 2,47 dB más tensión a 1 kHz que la de Dayton. Es lo que da el cociente de sensibilidades Bl/(Re·Mms) de los dos ajustes (1,33): la unidad del proyecto tiene Re y Mms mayores (4,88 frente a 4,01 Ω; 2,23 frente a 1,86 g), compensados en parte por un Bl mayor (2,58 frente a 2,35 T·m, fijado en cada caso por su propio método). La causa de la diferencia de Re no se ha atribuido (AcousticSourceModeling, V2).
+
+## 2g. Diseño con σ_Bl = 30,6 % y desempeño como intervalo (decisión sobre B2)
+
+**Decisión del autor (2026-12-10).** σ_Bl sigue sin verificar (bloqueo B2 de AcousticSourceModeling). El autor decidió diseñar con 30,6 % como valor conservador e informar el desempeño como un intervalo sobre el barrido de σ_Bl. Es una decisión de diseño, no un dato medido, y B2 sigue abierto.
+
+**Solución.** La herramienta de diseño acepta `"evaluation_banks"`. El filtro se diseña con el banco de `bank` (σ_Bl = 30,6 %) y se evalúa, sin rediseñar, en los arreglos de evaluación (40–119) de los bancos con σ_Bl = 2, 5 y 10 %. Esos bancos deben tener las mismas frecuencias, el mismo radio, el mismo aire, la misma vg, la misma U_nominal y los mismos parámetros nominales que el de diseño; la herramienta lo comprueba. Para cada banda, `sigma_interval` guarda, por banco, la mediana del contraste, del error de reproducción y del nivel en la zona brillante, y el percentil 95 de la excursión pico del filtro tal como se diseñó (sin la ganancia `at_target`). También guarda el mínimo y el máximo de cada valor. El intervalo mide la sensibilidad a un σ_Bl desconocido dentro del barrido; no es un intervalo de confianza.
+
+**Verificación** (`tests/test_design.py`, `tests/test_docs_consistency.py`):
+
+- Evaluar en una copia del propio banco de diseño reproduce exactamente el desempeño principal, y añadir bancos de evaluación no cambia los filtros.
+- La mediana del contraste en cada banco coincide con la columna «diseño con 30,6 %» del experimento independiente `sigma_bl_desajuste.py` (§2, punto 3), con una diferencia máxima de 0,0005 dB, que es el redondeo de ese JSON.
+- Un banco incompatible, o uno sin arreglos de evaluación, es un error.
+
+**Resultado** (`examples/diseno_pc68.json` y `examples/diseno_pc68_xmax.json` → `results/diseno_pc68*/`; mínimo – máximo de la mediana sobre σ_Bl = 2, 5, 10 y 30,6 %, con el mismo filtro):
+
+| f [Hz] | Contraste [dB] | Error de reproducción | Nivel logrado [Pa] | Excursión p95 con Xmax impuesto [mm] |
+|---|---|---|---|---|
+| 125 | 5,3 – 5,6 | 0,762 – 0,775 | 0,22 – 0,23 | 1,782 – 1,917 |
+| 250 | 7,6 – 7,9 | 0,651 – 0,670 | 0,33 – 0,35 | 0,466 – 0,482 |
+| 1000 | 15,5 – 16,9 | 0,205 – 0,255 | 0,73 – 0,75 | 0,021 – 0,031 |
+| 2000 | 18,9 – 26,3 | 0,080 – 0,170 | 0,83 – 0,84 | 0,008 – 0,013 |
+
+Las tres primeras columnas son de `results/diseno_pc68`; la última, de `results/diseno_pc68_xmax` (Xmax = 2,0 mm, de la ficha técnica). En las bandas de esta tabla los dos diseños dan el mismo contraste, salvo a 125 Hz, donde actúa la cota de Xmax.
+
+Lectura:
+
+1. **Con 30,6 %, el desempeño prometido es el extremo pesimista del barrido.** En las 16 bandas y en los dos ejemplos, el banco de 30,6 % da la menor mediana del contraste y el mayor error de reproducción. Si el σ_Bl real es menor, el mismo filtro rinde mejor. El intervalo del contraste es estrecho a baja frecuencia (0,3 dB a 125 Hz) y ancho cerca de c/(2d) (7,5 dB a 2 kHz).
+2. **La cota de Xmax se mantiene en todo el barrido.** Con Xmax impuesto, el mayor percentil 95 de la excursión sobre los cuatro bancos es 1,917 mm, a 125 Hz, por debajo de los 2,0 mm. El banco de 30,6 % da la mayor excursión en 14 de 16 bandas. Las excepciones son 160 y 200 Hz, donde el banco de 2 % da 1,751 frente a 1,723 mm y 0,971 frente a 0,923 mm.
+3. **El nivel logrado casi no depende de σ_Bl**: el intervalo es de 0,02 Pa o menos en las bandas de la tabla.
+
+Límites de esta lectura: el intervalo no cubre un σ_Bl mayor que 30,6 %, ni la incertidumbre de los demás σ (Re, Mms, Cms, Rms), que son los de la tesis, sin verificar, e iguales en los cuatro bancos. Los arreglos son simulados.
+
 ## 3. Limitaciones y supuestos
 
-- Los σ de la tesis (incluido σ_Bl = 30,6 %) no están verificados contra Laurin y Reichard (2008); ver AcousticSourceModeling, `docs/auditoria.md`, bloqueo B2. Por eso los resultados se dan como barrido de σ_Bl.
+- Los σ de la tesis (incluido σ_Bl = 30,6 %) no están verificados contra Laurin y Reichard (2008); ver AcousticSourceModeling, `docs/auditoria.md`, bloqueo B2. Por eso los resultados se dan como barrido de σ_Bl y, en la herramienta de diseño, como intervalo sobre ese barrido (§2g).
 - Sin acoplamiento mutuo de radiación entre altavoces; pistón rígido; bobina sin variación entre unidades.
 - Todos los resultados son simulaciones. No hay mediciones del arreglo.
 - Los filtros FIR (§2d) dependen de supuestos elegidos: frecuencia de muestreo, banda, longitud, ventana y latencia. La ecualización (§2e) también es un supuesto: inicio en 200 Hz, objetivo plano y una curva calculada con arreglos simulados, no con mediciones.

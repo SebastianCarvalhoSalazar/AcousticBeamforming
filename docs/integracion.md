@@ -54,5 +54,5 @@ python -m acoustic_beamforming.fir mi_fir.json -o salida_fir/
 - Pistón rígido.
 - Bobina LR2 sin variación entre unidades.
 - Aire a 20 °C.
-- σ de la tesis sin verificar, salvo σ_Bl, que se barre.
+- σ de la tesis sin verificar, salvo σ_Bl, que se barre. La herramienta de diseño usa 30,6 % (decisión del autor sobre B2, 2026-12-10) y da el desempeño como intervalo sobre los bancos de 2, 5, 10 y 30,6 % (`evaluation_banks`; `auditoria.md` §2g).
 - Modelo lineal: la excursión que informa la herramienta de diseño solo es válida si es pequeña frente a Xmax, que el banco no contiene.
