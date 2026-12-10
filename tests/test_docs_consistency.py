@@ -314,3 +314,47 @@ def test_figures_b2_v4_draw_from_results(tmp_path):
         assert (ROOT / "results" / p.name).exists(), p.name
         for doc in ("README.md", "docs/auditoria.md"):
             assert f"results/{p.name}" in (ROOT / doc).read_text(encoding="utf-8"), (doc, p.name)
+
+
+def test_sigma_interval_matches_mismatch_study_and_audit():
+    """§2g: el intervalo sobre σ_Bl coincide con sigma_bl_desajuste.json y auditoria.md cita el JSON."""
+    d = json.loads((ROOT / "results" / "diseno_pc68" / "diseno.json").read_text(encoding="utf-8"))
+    x = json.loads((ROOT / "results" / "diseno_pc68_xmax" / "diseno.json").read_text(encoding="utf-8"))
+    m = json.loads((ROOT / "results" / "sigma_bl_desajuste.json").read_text(encoding="utf-8"))
+    assert d["source_model"]["sigma_rel"]["bl"] == 0.306
+    name = {"diseño": "pc68_sigma_bl_306", **{b["label"]: b["label"] for b in d["evaluation_banks"][1:]}}
+    assert sorted(name.values()) == sorted(m["sigma_bl"])
+    assert d["f_Hz"] == m["f"]
+    for i, e in enumerate(d["performance"]):
+        for k, t in name.items():  # mismo filtro (diseño con 30,6 %) evaluado en cada σ real
+            assert math.isclose(e["sigma_interval"]["by_bank"][k]["AC_dB_p50"],
+                                m["contrast_p50_dB"][t]["pc68_sigma_bl_306"][i], abs_tol=6e-4)
+    text = (ROOT / "docs" / "auditoria.md").read_text().replace("**", "")
+
+    def rng(s, key, nd, k=1.0):
+        return f"{_es(k * s[key]['min'], nd)} – {_es(k * s[key]['max'], nd)}"
+
+    expected = []
+    for f in (125.0, 250.0, 1000.0, 2000.0):
+        i = d["f_Hz"].index(f)
+        s, sx = d["performance"][i]["sigma_interval"], x["performance"][i]["sigma_interval"]
+        expected.append(f"| {f:g} | {rng(s, 'AC_dB_p50', 1)} | {rng(s, 'err_all_p50', 3)} | "
+                        f"{rng(s, 'bright_rms_pa_p50', 2)} | {rng(sx, 'excursion_p95_max_unit_m', 3, 1000)} |")
+    worst = [(min(e["sigma_interval"]["by_bank"].items(), key=lambda kv: kv[1]["AC_dB_p50"])[0],
+              max(e["sigma_interval"]["by_bank"].items(), key=lambda kv: kv[1]["err_all_p50"])[0])
+             for r in (d, x) for e in r["performance"]]
+    assert set(worst) == {("diseño", "diseño")}  # «en las 16 bandas y en los dos ejemplos»
+    xs = [e["sigma_interval"]["excursion_p95_max_unit_m"]["max"] for e in x["performance"]]
+    assert max(xs) == xs[0] < x["limits"]["xmax_m"]
+    expected.append(f"es {_es(1000 * xs[0], 3)} mm, a 125 Hz")
+    top = [max(e["sigma_interval"]["by_bank"].items(), key=lambda kv: kv[1]["excursion_p95_max_unit_m"])[0]
+           for e in x["performance"]]
+    expected.append(f"en {sum(t == 'diseño' for t in top)} de {len(top)} bandas")
+    for f in (160.0, 200.0):
+        b = x["performance"][x["f_Hz"].index(f)]["sigma_interval"]["by_bank"]
+        expected.append(f"{_es(1000 * b['pc68_sigma_bl_020']['excursion_p95_max_unit_m'], 3)} frente a "
+                        f"{_es(1000 * b['diseño']['excursion_p95_max_unit_m'], 3)} mm")
+    w = [d["performance"][d["f_Hz"].index(f)]["sigma_interval"]["AC_dB_p50"] for f in (125.0, 2000.0)]
+    expected += [f"({_es(w[0]['max'] - w[0]['min'])} dB a 125 Hz)", f"({_es(w[1]['max'] - w[1]['min'])} dB a 2 kHz)"]
+    missing = [e for e in expected if e not in text]
+    assert not missing, f"auditoria.md §2g no cita estos valores: {missing}"

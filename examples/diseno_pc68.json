@@ -9,6 +9,8 @@
   "method": "robust",
   "beta": 0.0,
   "n_estimation": 40,
+  "evaluation_banks": ["../data/source_banks/pc68_sigma_bl_020.npz", "../data/source_banks/pc68_sigma_bl_050.npz",
+                       "../data/source_banks/pc68_sigma_bl_100.npz"],
   "compare": ["tikhonov", "pinv"],
   "limits": {"voltage_rms": null, "xmax_m": null}
 }
