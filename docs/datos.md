@@ -8,5 +8,6 @@
 | `results/*.json`, `results/*.png` | Resultados del experimento de variabilidad | `experiments/variabilidad_ts.py` | Determinista con semilla; `tests/test_docs_consistency.py` lo verifica con tolerancia rtol = max(1e-6, 10·κ(H)·ε), porque otras versiones de NumPy/SciPy cambian los campos mal condicionados (ver allí) |
 | `results/diseno_pc68/` (`diseno.json`, `filtros.csv`, `diseno.png`) | Ejemplo de la herramienta de diseño | `python -m acoustic_beamforming.design examples/diseno_pc68.json -o results/diseno_pc68` | Verificado con tolerancia en `tests/test_docs_consistency.py` |
 | `results/matriz_8x8/` (`direcciones.npz`, `resumen.json`) | Filtros y desempeño de la matriz 8 × 8 en cada cuadro de la trayectoria de dirección | `python experiments/matriz_direccion.py` | Verificado con tolerancia en `tests/test_matriz_direccion.py` |
+| `results/matriz_capitulos/` (`casos.npz`, `resumen.json`) | Casos de la matriz 8 × 8 para explicar el problema: pistón solo, en fase, retardo y suma, PM robusto a 250/1000/3150 Hz y PM sin robustez, escalados a la presión objetivo | `python experiments/matriz_capitulos.py` | Verificado con tolerancia en `tests/test_matriz_capitulos.py` |
 
 Todo lo anterior son **simulaciones o salidas de código**. Este repositorio no contiene mediciones acústicas.

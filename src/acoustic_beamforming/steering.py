@@ -121,3 +121,25 @@ def trajectory(segments: Sequence[Mapping[str, Any]], fps: float) -> dict[str, N
     for i, (ti, ki) in enumerate(zip(t, k)):
         phi[i], e[i] = _segment_direction(segments[ki], (ti - edges[ki]) / dur[ki])
     return {"t": t, "phi": phi, "e": e, "segmento": k}
+
+
+def delay_and_sum(positions, u0, f: float, c: float) -> NDArray[np.complex128]:
+    """Pesos de retardo y suma de amplitud unitaria que alinean en fase, en campo lejano, la dirección u0.
+
+    Con H ∝ e^{−jkr} y r_i ≈ r − u0·x_i, la fuente i llega adelantada en fase k·u0·x_i; el peso
+    e^{−jk u0·x_i} la compensa y todas suman en fase en la dirección u0.
+    """
+    k = 2 * np.pi * f / c
+    return np.exp(-1j * k * (np.asarray(positions) @ np.asarray(u0, dtype=float)))
+
+
+def grating_lobe_free_max_hz(spacing: float, steer_deg: float, c: float) -> float:
+    """Frecuencia máxima sin lóbulos de rejilla visibles para un arreglo uniforme de paso ``spacing`` dirigido a
+    ``steer_deg`` desde la normal en el plano del arreglo: d < λ/(1 + |sin θ0|)."""
+    return float(c / (spacing * (1 + abs(np.sin(np.deg2rad(steer_deg))))))
+
+
+def grating_lobe_deg(spacing: float, steer_deg: float, f: float, c: float, order: int = -1) -> float | None:
+    """Dirección (°) del lóbulo de rejilla de orden ``order``: sin θ_m = sin θ0 + m·λ/d; None si no es visible."""
+    s = np.sin(np.deg2rad(steer_deg)) + order * c / f / spacing
+    return float(np.rad2deg(np.arcsin(s))) if abs(s) <= 1 else None
