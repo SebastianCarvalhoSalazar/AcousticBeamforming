@@ -36,5 +36,6 @@ def test_committed_banks_are_valid():
     from pathlib import Path
     for p in sorted((Path(__file__).resolve().parents[1] / "data" / "source_banks").glob("*.npz")):
         b = load_source_bank(p)
-        assert b.u.shape[1] == 16 and np.all(np.isfinite(b.u))
+        n = 64 if p.stem.endswith("_n64") else 16  # banco de la matriz 8 × 8
+        assert b.u.shape[1] == n and np.all(np.isfinite(b.u))
         assert b.metadata["sigma_rel"]["bl"] > 0

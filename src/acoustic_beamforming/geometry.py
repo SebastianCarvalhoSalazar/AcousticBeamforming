@@ -1,4 +1,4 @@
-"""Geometría: arreglo lineal de fuentes y receptores en semicírculo (plano z = 0).
+"""Geometría: arreglo lineal o matriz plana de fuentes, y receptores en semicírculo (plano z = 0).
 
 Reproduce la geometría de ``legacy/AcousticBeamforming.m``: fuentes sobre el eje x centradas
 en el origen, receptores en un semicírculo de radio R desde θ = 180° hasta θ = 0°, con θ
@@ -34,6 +34,18 @@ def linear_array(n: int, spacing: float) -> NDArray[np.float64]:
         raise ValueError("n >= 1 y spacing > 0")
     x = (np.arange(n) - (n - 1) / 2) * spacing
     return np.column_stack([x, np.zeros(n), np.zeros(n)])
+
+
+def planar_array(nx: int, nz: int, dx: float, dz: float | None = None) -> NDArray[np.float64]:
+    """Centros de una matriz rectangular en la pantalla (y = 0), centrada en el origen. Orden: filas de z
+    creciente, y dentro de cada fila x creciente. Forma [nx·nz, 3]. Con nz = 1 es ``linear_array(nx, dx)``."""
+    dz = dx if dz is None else dz
+    if nx < 1 or nz < 1 or dx <= 0 or dz <= 0:
+        raise ValueError("nx, nz >= 1 y separaciones > 0")
+    x = (np.arange(nx) - (nx - 1) / 2) * dx
+    z = (np.arange(nz) - (nz - 1) / 2) * dz
+    X, Z = np.meshgrid(x, z)
+    return np.column_stack([X.ravel(), np.zeros(X.size), Z.ravel()])
 
 
 def semicircle(n: int, radius: float) -> tuple[NDArray[np.float64], NDArray[np.float64]]:

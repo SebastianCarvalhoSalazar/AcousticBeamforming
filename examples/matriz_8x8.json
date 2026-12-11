@@ -1,0 +1,24 @@
+{
+  "descripcion": "Dirección variable del haz: matriz 8 × 8 de PC68-4 a 89 mm, 1 kHz, PM robusto recalculado para cada dirección de la trayectoria",
+  "banco": "../data/source_banks/pc68_sigma_bl_306_n64.npz",
+  "f_Hz": 1000.0,
+  "matriz": {"nx": 8, "nz": 8, "separacion_m": 0.089},
+  "arreglos_estimacion": [0, 40],
+  "arreglos_evaluacion": [40, 120],
+  "arreglo_dibujado": 40,
+  "distancia_m": 3.0,
+  "presion_objetivo_Pa": 1.0,
+  "brillante": {"radio_anillo_deg": 4.0, "n_anillo": 6},
+  "oscura": {"n_puntos_hemisferio": 800, "exclusion_deg": 5.0},
+  "evaluacion": {"n_puntos_hemisferio": 6000, "brillante_deg": 5.0, "oscura_deg": 10.0},
+  "mapa": {"paso_deg": 1.0},
+  "fps": 30,
+  "trayectoria": [
+    {"nombre": "Al frente", "tipo": "fijo", "duracion_s": 2.5, "phi": 0.0, "e": 0.0},
+    {"nombre": "Barrido horizontal", "tipo": "barrido_phi", "duracion_s": 7.5, "amplitud": 50.0},
+    {"nombre": "Barrido vertical", "tipo": "barrido_e", "duracion_s": 7.5, "amplitud": 40.0},
+    {"nombre": "Diagonales", "tipo": "diagonales", "duracion_s": 7.5, "amplitud_phi": 40.0, "amplitud_e": 30.0},
+    {"nombre": "Círculo", "tipo": "circulo", "duracion_s": 8.0, "radio": 35.0, "rampa": 0.12},
+    {"nombre": "Al frente", "tipo": "fijo", "duracion_s": 3.0, "phi": 0.0, "e": 0.0}
+  ]
+}

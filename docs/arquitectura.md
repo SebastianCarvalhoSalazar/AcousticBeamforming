@@ -3,13 +3,14 @@
 ## Estructura
 
 ```
-geometry      arreglo lineal, receptores en semicírculo, zonas brillante y oscura
+geometry      arreglo lineal, matriz plana, receptores en semicírculo, zonas brillante y oscura
 propagation   H (monopolo libre, pistón en pantalla, Green legacy)
 solvers       pinv, Tikhonov, PM robusto, ACC
 metrics       contraste, error de reproducción, esfuerzo
 sources       lector del banco de fuentes (.npz v1) y estadística de las ganancias
 design        herramienta de diseño: configuración → filtros de tensión, desempeño esperado, advertencias (CLI)
 fir           filtros FIR por muestreo en frecuencia desde un banco en rejilla de FFT, con su verificación (CLI)
+steering      direcciones (φ, e), rejilla del hemisferio, casquete brillante, trayectorias, retardo y suma, lóbulos de rejilla
 experiments/  scripts reproducibles → results/ (fuera del paquete)
 ```
 
@@ -28,6 +29,7 @@ Las decisiones son las mismas que en AcousticSourceModeling (`docs/arquitectura.
   - optimalidad del diseño robusto y del ACC;
   - lector del contrato;
   - herramienta de diseño (coincidencia con el experimento, filtros, linealidad, separación de conjuntos, errores físicos, CLI);
+  - casos teóricos de la dirección del haz (directividad del pistón, teorema del producto con núcleos de Dirichlet, ancho a −3 dB, lóbulos de rejilla, uniformidad de la rejilla del hemisferio);
   - regeneración de los resultados.
 - **CI**: GitHub Actions con Python 3.10, 3.12 y 3.13.
 - **Determinismo**: los bancos llevan semilla. Con las mismas versiones de NumPy/SciPy los resultados se regeneran bit a bit; entre versiones, la prueba admite rtol = max(1e-6, 10·κ(H)·ε). Así, la solución sin regularizar a 125–250 Hz (κ ≈ 1e14–1e15) no tiene cifras reproducibles (hallazgo A2).

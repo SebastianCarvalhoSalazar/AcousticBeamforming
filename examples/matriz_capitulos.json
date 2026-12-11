@@ -1,0 +1,15 @@
+{
+  "descripcion": "Casos que explican el problema de la matriz 8 × 8 (capítulos del video): un pistón, la matriz en fase, retardo y suma, límites en frecuencia y diseño sin robustez frente a robusto",
+  "base": "matriz_8x8.json",
+  "limites": "diseno_pc68_xmax.json",
+  "direccion": {
+    "phi": 40.0,
+    "e": 0.0
+  },
+  "f_Hz": 1000.0,
+  "frecuencias_Hz": [
+    250.0,
+    1000.0,
+    3150.0
+  ]
+}
