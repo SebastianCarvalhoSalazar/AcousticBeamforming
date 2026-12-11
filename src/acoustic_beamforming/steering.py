@@ -29,15 +29,9 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-
-def planar_array(nx: int, nz: int, dx: float, dz: float | None = None) -> NDArray[np.float64]:
-    """Centros de una matriz rectangular en la pantalla (y = 0), centrada en el origen. Orden: filas de z
-    creciente, y dentro de cada fila x creciente. Forma [nx·nz, 3]."""
-    dz = dx if dz is None else dz
-    x = (np.arange(nx) - (nx - 1) / 2) * dx
-    z = (np.arange(nz) - (nz - 1) / 2) * dz
-    X, Z = np.meshgrid(x, z)
-    return np.column_stack([X.ravel(), np.zeros(X.size), Z.ravel()])
+from .geometry import (
+    planar_array,  # noqa: F401  (reexportada: geometría de la matriz de este módulo)
+)
 
 
 def direction(phi_deg, e_deg) -> NDArray[np.float64]:
