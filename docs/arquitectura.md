@@ -10,6 +10,7 @@ metrics       contraste, error de reproducción, esfuerzo
 sources       lector del banco de fuentes (.npz v1) y estadística de las ganancias
 design        herramienta de diseño: configuración → filtros de tensión, desempeño esperado, advertencias (CLI)
 fir           filtros FIR por muestreo en frecuencia desde un banco en rejilla de FFT, con su verificación (CLI)
+steering      matriz plana, direcciones (φ, e), rejilla del hemisferio, casquete brillante y trayectorias
 experiments/  scripts reproducibles → results/ (fuera del paquete)
 ```
 
