@@ -279,6 +279,6 @@ Límites de esta lectura: el intervalo no cubre un σ_Bl mayor que 30,6 %, ni la
 ## 3. Limitaciones y supuestos
 
 - Los σ de la tesis (incluido σ_Bl = 30,6 %) no están verificados contra Laurin y Reichard (2008); ver AcousticSourceModeling, `docs/auditoria.md`, bloqueo B2. Por eso los resultados se dan como barrido de σ_Bl y, en la herramienta de diseño, como intervalo sobre ese barrido (§2g).
-- Sin acoplamiento mutuo de radiación entre altavoces; pistón rígido; bobina sin variación entre unidades.
+- Sin acoplamiento mutuo de radiación entre altavoces; pistón rígido; bobina sin variación entre unidades. El acoplamiento se evaluó en simulación en AcousticSourceModeling (`docs/plan_acoplamiento_mutuo.md` §4f–4g): despreciable para los filtros publicados del arreglo lineal y de la matriz 8 × 8; no lo es en la matriz a 125 Hz con las dos caras acopladas.
 - Todos los resultados son simulaciones. No hay mediciones del arreglo.
 - Los filtros FIR (§2d) dependen de supuestos elegidos: frecuencia de muestreo, banda, longitud, ventana y latencia. La ecualización (§2e) también es un supuesto: inicio en 200 Hz, objetivo plano y una curva calculada con arreglos simulados, no con mediciones.
