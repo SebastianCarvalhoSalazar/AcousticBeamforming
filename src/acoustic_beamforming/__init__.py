@@ -5,4 +5,4 @@ Convención: e^{jωt}; fasores RMS; unidades SI. Las fuentes se describen por su
 volumétrica q [m³/s] y H [Pa·s/m³] lleva la presión en los receptores: p = H q.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
