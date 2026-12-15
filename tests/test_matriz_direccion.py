@@ -79,6 +79,29 @@ def test_published_results_regenerate():
     assert np.allclose(new["dif_deg"], ref["dif_deg"][idx], rtol=0, atol=1e-6)
 
 
+# Tolerancias de paridad, fijadas antes de mover ``Matriz`` a la librería (las mismas de la prueba anterior).
+TOL_ANGULOS = 1e-9  # t, φ, e, segmento, pico_phi, pico_e (atol)
+TOL_Q = 1e-6  # q (rtol)
+TOL_CONTRASTE_DB = 1e-6  # contraste (atol, dB)
+TOL_P = 1e-6  # p_brillante (rtol)
+TOL_DIF_DEG = 1e-6  # dif_deg (atol, °)
+
+
+@pytest.mark.skipif(not BANK.exists(), reason="falta el banco de 64 unidades")
+def test_full_trajectory_parity():
+    """Los 1080 instantes publicados se regeneran (no solo una muestra)."""
+    ref = np.load(OUT / "direcciones.npz")
+    new = _exp().run(CONFIG, None)
+    for k in ("t", "phi", "e", "segmento", "pico_phi", "pico_e"):
+        assert np.allclose(new[k], ref[k], rtol=0, atol=TOL_ANGULOS), k
+    assert np.allclose(new["q"], ref["q"], rtol=TOL_Q, atol=0)
+    assert np.allclose(new["contraste"], ref["contraste"], rtol=0, atol=TOL_CONTRASTE_DB)
+    assert np.allclose(new["p_brillante"], ref["p_brillante"], rtol=TOL_P, atol=0)
+    assert np.allclose(new["dif_deg"], ref["dif_deg"], rtol=0, atol=TOL_DIF_DEG)
+    assert np.allclose(new["posiciones"], ref["posiciones"], rtol=0, atol=0)
+    assert np.allclose(new["mu"], ref["mu"], rtol=TOL_Q, atol=0) and np.allclose(new["var"], ref["var"], rtol=TOL_Q)
+
+
 def test_summary_consistent_with_results():
     s = json.loads((OUT / "resumen.json").read_text(encoding="utf-8"))
     d = np.load(OUT / "direcciones.npz")
