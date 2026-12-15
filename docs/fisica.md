@@ -11,7 +11,7 @@ Convención e^{jωt}; fasores RMS; unidades SI. Las fuentes se describen por su 
 
 Con ka → 0 el pistón en pantalla vale el doble que el monopolo libre, porque radia en un semiespacio (`tests/test_propagation_metrics.py`). Para el PC68-4 (a = 26 mm) ka vale 0,24 a 500 Hz y 1,9 a 4 kHz: la directividad individual no es despreciable en la parte alta.
 
-**Supuesto no verificado experimentalmente:** se desprecia el acoplamiento mutuo de radiación entre altavoces. Cada uno se carga solo con su propia impedancia de radiación. AcousticSourceModeling lo evaluó en simulación (`docs/plan_acoplamiento_mutuo.md` §4f–4g): es despreciable para los filtros del arreglo lineal de 16 y para los filtros publicados de la matriz 8 × 8. En la matriz deja de serlo por debajo de unos 200 Hz si se acoplan las dos caras (−0,90 dB de contraste a 125 Hz con un diseño robusto recalculado).
+**Supuesto no verificado experimentalmente:** se desprecia el acoplamiento mutuo de radiación entre altavoces. Cada uno se carga solo con su propia impedancia de radiación. AcousticSourceModeling lo evaluó en simulación (`docs/plan_acoplamiento_mutuo.md` §4f–4g): es despreciable para los filtros del arreglo lineal de 16 y para los filtros publicados de la matriz 8 × 8. En la matriz deja de serlo por debajo de unos 200 Hz si se acoplan las dos caras (−0,90 dB de contraste a 125 Hz con un diseño robusto recalculado). Con una caja cerrada por unidad solo se acopla la cara delantera, y el efecto queda en ≤ 0,25 dB (AcousticSourceModeling `docs/caja_cerrada.md`).
 
 ## 2. Diseño de las fuentes
 
