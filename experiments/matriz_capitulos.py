@@ -1,7 +1,7 @@
 """Casos que explican, paso a paso, el problema de dirigir el haz de la matriz 8 × 8 de PC68-4.
 
 Configuración: ``examples/matriz_capitulos.json``. Usa la geometría, el banco, las zonas y la evaluación de
-``examples/matriz_8x8.json`` (la misma clase ``Matriz`` de ``experiments/matriz_direccion.py``) y el Xmax de la ficha
+``examples/matriz_8x8.json`` (la clase ``Matriz`` de ``acoustic_beamforming.matrix``) y el Xmax de la ficha
 técnica (``examples/diseno_pc68_xmax.json``). Dirección fija u0 = u(φ, e) de la configuración (40°, 0°).
 
 Casos (q en m³/s por unidad nominal; la velocidad real de cada unidad es U = g·q). Todos los q de la matriz se escalan
@@ -16,7 +16,7 @@ nivel que daban antes de escalar.
 - ``robusto_<f>``: PM robusto hacia u0 a cada frecuencia de ``frecuencias_Hz`` (igual que ``matriz_direccion``).
 - ``sin_robustez``: PM con unidades supuestas idénticas (s² = 0, β = 0) hacia u0 a 1 kHz.
 
-Métricas de cada caso:
+Métricas de cada caso (``acoustic_beamforming.matrix.medir``):
 
 - contraste en los 80 arreglos de evaluación (p5, p50, p95) y con unidades nominales (g = 1);
 - arreglo dibujado: máximo de |p| a 3 m en la rejilla de 1°, su distancia a u0 y su nivel respecto de la zona
@@ -45,82 +45,25 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "experiments"))
 
-import matriz_direccion as md  # noqa: E402
+import matriz_direccion as md
 
-from acoustic_beamforming.metrics import acoustic_contrast_db  # noqa: E402
-from acoustic_beamforming.propagation import baffled_piston  # noqa: E402
-from acoustic_beamforming.steering import (angle_between_deg, bright_cap, delay_and_sum, direction,  # noqa: E402
-                                           grating_lobe_deg, grating_lobe_free_max_hz)
+from acoustic_beamforming.matrix import (
+    contraste_zonas,
+    escalar,
+    medir,
+    nivel_direccion_db,
+)
+from acoustic_beamforming.propagation import baffled_piston
+from acoustic_beamforming.steering import (
+    bright_cap,
+    delay_and_sum,
+    direction,
+    grating_lobe_deg,
+    grating_lobe_free_max_hz,
+)
 
 CONFIG = ROOT / "examples" / "matriz_capitulos.json"
 OUT = ROOT / "results" / "matriz_capitulos"
-
-
-def _pct(x):
-    return {"p5": float(np.percentile(x, 5)), "p50": float(np.median(x)), "p95": float(np.percentile(x, 95))}
-
-
-def _contrast(H_ev, ev, u0, cfg_ev, P):
-    ang = angle_between_deg(ev, u0)
-    bright, dark = ang <= float(cfg_ev["brillante_deg"]), ang >= float(cfg_ev["oscura_deg"])
-    sel = bright | dark
-    return np.array([acoustic_contrast_db(p[sel], bright[sel]) for p in np.atleast_2d(P)])
-
-
-def ancho_3db(mz: md.Matriz, U, pico) -> float | None:
-    """Ancho horizontal a −3 dB (°) del lóbulo que contiene el máximo, en el corte e = e_pico de la rejilla de 1°."""
-    i = int(np.argmin(np.abs(mz.map_e - pico[1])))
-    row = np.abs(mz.H_map.reshape(len(mz.map_e), len(mz.map_phi), -1)[i] @ U)
-    j = int(np.argmin(np.abs(mz.map_phi - pico[0])))
-    lim = row[j] / np.sqrt(2)
-    a, b = j, j
-    while a > 0 and row[a - 1] >= lim:
-        a -= 1
-    while b < len(row) - 1 and row[b + 1] >= lim:
-        b += 1
-    if a == 0 or b == len(row) - 1:
-        return None  # el lóbulo llega al borde del hemisferio
-    return float(mz.map_phi[b] - mz.map_phi[a])
-
-
-def nivel_direccion_db(mz: md.Matriz, U, u, pb, radio_deg=3.0) -> float:
-    """Máximo de |p| a 3 m a menos de ``radio_deg`` de u (dB respecto de la zona brillante de control)."""
-    pm = np.abs(mz.H_map @ U).reshape(len(mz.map_e), len(mz.map_phi))
-    return float(20 * np.log10(pm[angle_between_deg(mz.map_u, u) <= radio_deg].max() / pb))
-
-
-def escalar(mz: md.Matriz, u0, q, p_obj):
-    """q escalado para que la zona brillante de control, con unidades nominales (g = 1), tenga la presión objetivo.
-
-    El escalado no cambia el contraste ni la forma del haz; hace comparables los esfuerzos y las excursiones.
-    Devuelve (q escalado, nivel nominal de la zona brillante antes de escalar en Pa).
-    """
-    b = mz.cfg["brillante"]
-    Hb = mz.H(mz.R * bright_cap(u0, float(b["radio_anillo_deg"]), int(b["n_anillo"])))
-    pb_nom = float(np.sqrt(np.mean(np.abs(Hb @ q) ** 2)))
-    return q * p_obj / pb_nom, pb_nom
-
-
-def medir(mz: md.Matriz, u0, q, xmax: float) -> dict:
-    """Métricas de un juego de filtros q de la matriz (ver el docstring del módulo)."""
-    b = mz.cfg["brillante"]
-    Hb = mz.H(mz.R * bright_cap(u0, float(b["radio_anillo_deg"]), int(b["n_anillo"])))
-    ac = _contrast(mz.H_ev, mz.ev, u0, mz.cfg["evaluacion"], (mz.g_eval * q) @ mz.H_ev.T)
-    ac_nom = float(_contrast(mz.H_ev, mz.ev, u0, mz.cfg["evaluacion"], q @ mz.H_ev.T)[0])
-    U = mz.g_eval[mz.k_dib] * q
-    pb = float(np.sqrt(np.mean(np.abs(Hb @ U) ** 2)))
-    pm = np.abs(mz.H_map @ U).reshape(len(mz.map_e), len(mz.map_phi))
-    i, j = np.unravel_index(np.argmax(pm), pm.shape)
-    pico = (float(mz.map_phi[j]), float(mz.map_e[i]))
-    w, sd = 2 * np.pi * mz.f, np.pi * mz.radius ** 2
-    x = np.sqrt(2) * np.abs(mz.g_eval * q) / (w * sd)
-    x95 = float(np.percentile(x.max(axis=1), 95))
-    return {"f_Hz": mz.f, "contraste_dB": _pct(ac), "contraste_nominal_dB": ac_nom, "p_brillante_dibujado_Pa": pb,
-            "pico": {"phi": pico[0], "e": pico[1], "dif_deg": float(angle_between_deg(direction(*pico), u0)),
-                     "nivel_dB": float(20 * np.log10(pm[i, j] / pb))},
-            "ancho_3dB_horizontal_deg": ancho_3db(mz, U, pico),
-            "excursion_p95_mm": 1000 * x95, "xmax_mm": 1000 * xmax, "supera_xmax": bool(x95 > xmax),
-            "q_rms": float(np.sqrt(np.mean(np.abs(q) ** 2)))}
 
 
 def run(config_path: Path = CONFIG, out: Path | None = OUT) -> dict:
@@ -149,7 +92,7 @@ def run(config_path: Path = CONFIG, out: Path | None = OUT) -> dict:
         niv[str(th)] = float(20 * np.log10(abs(h) / abs(h_eje)))
     Hp = baffled_piston(p0, mz.R * mz.ev, f0, mz.radius, c=mz.c, rho=mz.rho)
     res["piston"] = {"f_Hz": f0, "ka": float(k * mz.radius), "nivel_rel_eje_dB": niv,
-                     "contraste_dB": float(_contrast(None, mz.ev, u0, base["evaluacion"], (Hp @ q["piston"])[None])[0])}
+                     "contraste_dB": float(contraste_zonas(mz.ev, u0, base["evaluacion"], (Hp @ q["piston"])[None])[0])}
 
     # matriz en fase (al frente) y retardo y suma (hacia u0), escalados con unidades nominales
     frente = direction(0.0, 0.0)

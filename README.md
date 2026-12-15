@@ -15,7 +15,7 @@ Three repositories form one electroacoustic simulation chain. Each can be used o
 flowchart LR
   ASM["<b>AcousticSourceModeling</b><br/>loudspeaker and duct physics,<br/>validated against measurements"]
   ABF["<b>AcousticBeamforming</b><br/>sound-zone filter design,<br/>robust to unit-to-unit variability"]
-  SIM["<b>ElectroacousticSimulator</b><br/>interactive web app"]
+  SIM["<b>ElectroacousticSimulator</b><br/>interactive web app<br/>and MCP server for agents"]
   ASM -- "source bank file (.npz v1)" --> ABF
   ASM -- "Python API" --> SIM
   ABF -- "Python API" --> SIM
@@ -24,8 +24,8 @@ flowchart LR
 | Repository | Role | Depends on |
 |---|---|---|
 | [AcousticSourceModeling](https://github.com/SebastianCarvalhoSalazar/AcousticSourceModeling) | Physics: Thiele–Small loudspeaker with LR2 voice coil, piston radiation, lossy ducts (Zwikker–Kosten), Thévenin sources, Monte Carlo source banks | NumPy, SciPy |
-| [AcousticBeamforming](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming) | Array processing: pressure matching (robust, Tikhonov, `pinv`), acoustic contrast control, array design tool, implementable FIR filters | NumPy, SciPy; reads source banks written by AcousticSourceModeling (file contract, no import) |
-| [ElectroacousticSimulator](https://github.com/SebastianCarvalhoSalazar/ElectroacousticSimulator) | Visualizer: runs both packages and plots their results next to the measurements | both packages, Streamlit, Plotly |
+| [AcousticBeamforming](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming) | Array processing: pressure matching (robust, Tikhonov, `pinv`), acoustic contrast control, array design tool, implementable FIR filters, steerable 8 × 8 planar matrix | NumPy, SciPy; reads source banks written by AcousticSourceModeling (file contract, no import) |
+| [ElectroacousticSimulator](https://github.com/SebastianCarvalhoSalazar/ElectroacousticSimulator) | Visualizer and MCP server: runs both packages, plots their results next to the measurements and exposes the same simulations as MCP tools for agents | both packages; optional extras: Streamlit and Plotly (`[app]`), MCP Python SDK (`[mcp]`) |
 
 The source-bank contract is specified in `docs/integracion.md`, identical in AcousticSourceModeling and AcousticBeamforming.
 <!-- ecosystem:end -->
@@ -46,6 +46,8 @@ The original script is archived in [`legacy/`](legacy/README.md) (tag `v0-legacy
 - **Xmax and voltage as design constraints** (`"enforce_limits": true`): instead of only warning, each filter minimizes the same expected error with a per-driver amplitude bound, solved as a convex problem (accelerated projected gradient). It is checked against an independent optimizer and the optimality (KKT) conditions.
 - **Performance as an interval over an unverified spread** (`"evaluation_banks"`): the filter designed with one bank is evaluated, without redesign, on held-out arrays of other banks that differ only in their spreads, and the report gives the minimum and maximum of the median contrast, reproduction error, achieved level and 95th-percentile excursion. The examples design with σ_Bl = 30.6 % and evaluate at 2, 5, 10 and 30.6 %: the 30.6 % bank gives the lowest contrast and the highest error in all 16 bands, and with Xmax enforced the excursion stays within the 2.0 mm spec in all four banks. This is a sensitivity range, not a confidence interval (`docs/auditoria.md` §2g).
 - **Implementable FIR filters** (`fir`, CLI `abf-fir`): one time-domain filter per driver, ready for an audio processor, by frequency sampling of the design on an FFT grid. The assumptions are explicit and configurable: 48 kHz, a 125 Hz – 4 kHz control band, 2048 taps (21.3 ms latency), a Tukey window, and a common equalization that flattens the bright-zone level from 200 Hz (`eq_low_hz`, `null` to turn it off). The equalization is the same gain for every driver, so it leaves contrast unchanged. The report compares the FIR with the ideal per-frequency design on held-out arrays, and gives out-of-band gain, cone excursion, the maximum input level that keeps the excursion within Xmax, and that level for other equalization start frequencies.
+
+- **Planar array with variable beam direction** (`matrix`, public API since 0.2.0): `Matriz` holds everything fixed in a configuration such as `examples/matriz_8x8.json` (source bank, geometry, gain statistics and propagation matrices); `Matriz.design(u0)` gives the robust pressure-matching filters for a direction and `Matriz.evaluate` their contrast on held-out arrays and the beam maximum; `trayectoria` runs a whole steering trajectory with optional progress reporting; `medir` adds the −3 dB width and the peak cone excursion against Xmax. Simulation only: baffled pistons, far field of each piston, no mutual coupling. The scripts `experiments/matriz_direccion.py` and `experiments/matriz_capitulos.py` import it.
 
 Real loudspeaker sources come from AcousticSourceModeling through the file contract in [`docs/integracion.md`](docs/integracion.md).
 
