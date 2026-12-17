@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,9 +8,25 @@ version = "0.2.1"
 description = "Control de zonas sonoras con arreglos de altavoces: pressure matching regularizado, diseño robusto frente a la variabilidad Thiele–Small y contraste acústico"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Sebastian Carvalho Salazar" }]
 dependencies = ["numpy>=1.26", "scipy>=1.11"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+keywords = ["acoustics", "loudspeaker array", "sound zones", "pressure matching", "acoustic contrast", "beamforming", "FIR"]
+
+[project.urls]
+Repository = "https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming"
+Issues = "https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/issues"
+Thesis = "https://doi.org/10.13140/RG.2.2.25151.74407"
 
 [project.scripts]
 abf-design = "acoustic_beamforming.design:cli"

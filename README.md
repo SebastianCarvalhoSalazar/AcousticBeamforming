@@ -51,6 +51,9 @@ The original script is archived in [`legacy/`](legacy/README.md) (tag `v0-legacy
 
 Real loudspeaker sources come from AcousticSourceModeling through the file contract in [`docs/integracion.md`](docs/integracion.md).
 
+Figures need the `[plot]` extra (matplotlib); without it, `abf-design` and `abf-fir` stop before computing and say
+so, and `--no-plot` writes the filters and the report without the figure.
+
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -q

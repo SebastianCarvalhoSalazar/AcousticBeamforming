@@ -82,6 +82,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import importlib.util
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -507,6 +508,9 @@ def main(argv: list[str] | None = None) -> ArrayDesign:
     ap.add_argument("-o", "--output", type=Path, help="directorio de salida (por defecto, junto a la configuración)")
     ap.add_argument("--no-plot", action="store_true")
     args = ap.parse_args(argv)
+    if not args.no_plot and importlib.util.find_spec("matplotlib") is None:
+        # antes de calcular: la figura es lo último y el cálculo puede tardar minutos
+        ap.error("la figura necesita matplotlib: instale acoustic-beamforming[plot] o use --no-plot")
     config = json.loads(args.config.read_text(encoding="utf-8"))
     d = design_from_config(config, args.config.parent)
     out = args.output or args.config.parent / args.config.stem
