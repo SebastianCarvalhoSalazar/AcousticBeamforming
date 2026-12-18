@@ -1,0 +1,92 @@
+# Publicación en PyPI con Trusted Publishing (sin tokens guardados en GitHub).
+# Basado en la guía oficial de PyPA "Publishing package distribution releases using GitHub Actions CI/CD
+# workflows" y en la documentación de Trusted Publishers de PyPI. Pasos de configuración: docs/publicacion.md.
+#
+# - Etiqueta vX.Y.Z empujada a GitHub      -> pruebas, construcción y publicación en PyPI (entorno «pypi»).
+# - Ejecución manual (pestaña Actions)      -> pruebas, construcción y publicación en TestPyPI (entorno «testpypi»).
+#
+# A diferencia del ejemplo de la guía, TestPyPI no recibe cada push: TestPyPI rechaza volver a subir una versión
+# ya publicada, y la propia guía advierte que subir cada push puede agotar el límite de tamaño del proyecto.
+name: publish
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Pruebas antes de publicar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
+
+  build:
+    name: Construir sdist y wheel
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+      - name: La etiqueta coincide con la versión del paquete
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con la versión $version de pyproject.toml"
+            exit 1
+          fi
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v5
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish-to-pypi:
+    name: Publicar en PyPI
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/acoustic-beamforming
+    permissions:
+      id-token: write  # obligatorio para Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: python-package-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-to-testpypi:
+    name: Publicar en TestPyPI
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/acoustic-beamforming
+    permissions:
+      id-token: write  # obligatorio para Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: python-package-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
