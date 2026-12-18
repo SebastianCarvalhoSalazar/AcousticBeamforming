@@ -2,7 +2,7 @@
 
 Beamforming algorithm based on the paper "Comparison of Strategies for Accurate Reproduction of a Target Signal with Compact Arrays of Loudspeakers for the Generation of Zones of Private Sound and Silence" (F. Olivieri, F. Fazi, P. Nelson and S. Fontana, *J. Audio Eng. Soc.*, 2016).
 
-<img src="Assets/Example.jpg" width="50%" alt="Sound field from the original MATLAB script">
+<img src="https://raw.githubusercontent.com/SebastianCarvalhoSalazar/AcousticBeamforming/master/Assets/Example.jpg" width="50%" alt="Sound field from the original MATLAB script">
 
 *Output of the original MATLAB script (2021, archived in `legacy/` with its known issues).*
 
@@ -32,7 +32,7 @@ The source-bank contract is specified in `docs/integracion.md`, identical in Aco
 
 ## Original MATLAB code
 
-The original script is archived in [`legacy/`](legacy/README.md) (tag `v0-legacy`), together with its known issues.
+The original script is archived in [`legacy/`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/legacy/README.md) (tag `v0-legacy`), together with its known issues.
 
 ## Python package
 
@@ -49,7 +49,9 @@ The original script is archived in [`legacy/`](legacy/README.md) (tag `v0-legacy
 
 - **Planar array with variable beam direction** (`matrix`, public API since 0.2.0): `Matriz` holds everything fixed in a configuration such as `examples/matriz_8x8.json` (source bank, geometry, gain statistics and propagation matrices); `Matriz.design(u0)` gives the robust pressure-matching filters for a direction and `Matriz.evaluate` their contrast on held-out arrays and the beam maximum; `trayectoria` runs a whole steering trajectory with optional progress reporting; `medir` adds the −3 dB width and the peak cone excursion against Xmax. Simulation only: baffled pistons, far field of each piston, no mutual coupling. The scripts `experiments/matriz_direccion.py` and `experiments/matriz_capitulos.py` import it.
 
-Real loudspeaker sources come from AcousticSourceModeling through the file contract in [`docs/integracion.md`](docs/integracion.md).
+Real loudspeaker sources come from AcousticSourceModeling through the file contract in [`docs/integracion.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/integracion.md).
+
+From PyPI: `python -m pip install acoustic-beamforming` (add `[plot]` for figures). The package holds the library and the `abf-design` and `abf-fir` commands; the examples, experiments, results and documentation stay in this repository, so clone it to rerun them. Release steps: [`docs/publicacion.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/publicacion.md).
 
 Figures need the `[plot]` extra (matplotlib); without it, `abf-design` and `abf-fir` stop before computing and say
 so, and `--no-plot` writes the filters and the report without the figure.
@@ -74,29 +76,29 @@ python experiments/eq_rampa.py           # equalization ramp width study
 
 **Contrast and reproduction error versus driver spread.** Sixteen simulated Dayton PC68-4 drivers; solid line: median over 80 simulated arrays, band: 5th–95th percentiles, dashed: nominal sources. Written by `experiments/variabilidad_ts.py`.
 
-<img src="results/variabilidad_ts.png" width="100%" alt="Acoustic contrast and reproduction error for four design methods and four driver spreads">
+<img src="https://raw.githubusercontent.com/SebastianCarvalhoSalazar/AcousticBeamforming/master/results/variabilidad_ts.png" width="100%" alt="Acoustic contrast and reproduction error for four design methods and four driver spreads">
 
 **Cost of assuming the wrong Bl spread.** Robust design computed with one assumed σ_Bl and evaluated on arrays with another; worst case over the true spreads of the sweep (2, 5, 10 and 30.6 %). The thesis spreads are not verified (AcousticSourceModeling, blocker B2). Drawn by `experiments/figuras_b2_v4.py` from `results/sigma_bl_desajuste.json`.
 
-<img src="results/sigma_bl_desajuste.png" width="100%" alt="Worst-case increase of reproduction error and worst-case contrast change for four assumed Bl spreads">
+<img src="https://raw.githubusercontent.com/SebastianCarvalhoSalazar/AcousticBeamforming/master/results/sigma_bl_desajuste.png" width="100%" alt="Worst-case increase of reproduction error and worst-case contrast change for four assumed Bl spreads">
 
 **Same array with other drivers.** Robust design with the datasheet Xmax of each driver, 100 mm spacing; the dotted line is the PC68-4 at the project spacing of 89 mm. Same assumed spreads and seed for every bank. Drawn by `experiments/figuras_b2_v4.py` from `results/altavoces_v4.json`.
 
-<img src="results/altavoces_v4.png" width="100%" alt="Contrast, maximum level before Xmax and drive voltage for four driver banks">
+<img src="https://raw.githubusercontent.com/SebastianCarvalhoSalazar/AcousticBeamforming/master/results/altavoces_v4.png" width="100%" alt="Contrast, maximum level before Xmax and drive voltage for four driver banks">
 
 **Array design example** (`abf-design examples/diseno_pc68.json`): contrast of three methods with real (simulated) sources, the drive voltage per driver and the cone excursion needed to reach 1 Pa in the bright zone. Grey: above c/(2d), where spatial aliasing is possible.
 
-<img src="results/diseno_pc68/diseno.png" width="100%" alt="Array design example: contrast, voltage and excursion">
+<img src="https://raw.githubusercontent.com/SebastianCarvalhoSalazar/AcousticBeamforming/master/results/diseno_pc68/diseno.png" width="100%" alt="Array design example: contrast, voltage and excursion">
 
 **Xmax enforced in the design** (`abf-design examples/diseno_pc68_xmax.json`). Xmax = 2.0 mm, from the [PC68-4 manufacturer spec sheet](https://www.parts-express.com/pedocs/specs/295-150--dayton-audio-pc68-4-specifications.pdf) (not measured on the project's units). Only 125 Hz is limited: the unconstrained filter would reach 3.35 mm there. The constrained design delivers 1.7 times the level of that filter scaled down to fit (+4.8 dB), with lower reproduction error and 0.2 dB less contrast. The 95th-percentile excursion on held-out arrays stays at Xmax.
 
-<img src="results/diseno_pc68_xmax/diseno.png" width="100%" alt="Design with Xmax enforced: contrast, achieved level and excursion">
+<img src="https://raw.githubusercontent.com/SebastianCarvalhoSalazar/AcousticBeamforming/master/results/diseno_pc68_xmax/diseno.png" width="100%" alt="Design with Xmax enforced: contrast, achieved level and excursion">
 
 **FIR filters** (`abf-fir examples/fir_pc68.json`): 16 filters of 2048 taps at 48 kHz, latency 21.3 ms on top of the 8.7 ms acoustic travel time, with Xmax enforced. They include a common equalization from 200 Hz: the median bright-zone level is flat at 1 Pa per pascal of input (within ±0.25 dB from 211 Hz to 1928 Hz, the spatial aliasing limit), with up to 10.5 dB of boost. Without it, the level went from 0.22 Pa at 125 Hz to 0.85 Pa at 1.6 kHz. Below 200 Hz the gain ramps back to 0 dB over half an octave, because Xmax limits the low end. The boost has a cost: the excursion stays within Xmax only up to 0.61 Pa of input (89.7 dB SPL), against 1.0 Pa without equalization. On held-out arrays, at the 16 third-octave centres (which are off the FFT grid), the filters stay within 0.03 dB of contrast and 0.23 dB of level of the ideal per-frequency design with the same equalization. Out-of-band gain is −27.6 dB below 88 Hz and −86.5 dB above 5.7 kHz. Sampling rate, band, length, latency and equalization (start frequency, flat target, curve estimated from simulated arrays) are assumptions, not measured requirements. Without equalization, 1024 taps (10.7 ms) also meet the tolerance with less out-of-band rejection. See `docs/auditoria.md` §2d–2e.
 
-<img src="results/fir_pc68/fir.png" width="100%" alt="FIR filters: coefficients, contrast and level against the ideal design, and magnitude response">
+<img src="https://raw.githubusercontent.com/SebastianCarvalhoSalazar/AcousticBeamforming/master/results/fir_pc68/fir.png" width="100%" alt="FIR filters: coefficients, contrast and level against the ideal design, and magnitude response">
 
-Main results with 16 simulated Dayton PC68-4 drivers (details in [`docs/auditoria.md`](docs/auditoria.md), in Spanish):
+Main results with 16 simulated Dayton PC68-4 drivers (details in [`docs/auditoria.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/auditoria.md), in Spanish):
 
 - **Unregularized `pinv` (the original method)**: it loses all acoustic contrast below about 1.6 kHz, even with the smallest simulated driver spread (σ_Bl = 2 %, source-gain spread ≈ 6 %).
 - **Robust pressure matching**: a regularization weighted by the variance of the source gains. It matches the best a-posteriori-tuned Tikhonov without tuning any parameter. At σ_Bl = 30.6 % and 1 kHz it keeps a median contrast of 15.5 dB, against 13.9 dB for Tikhonov with a fixed β.
@@ -105,4 +107,4 @@ Main results with 16 simulated Dayton PC68-4 drivers (details in [`docs/auditori
 
 All results are simulations under stated assumptions; there are no array measurements yet.
 
-Documentation (in Spanish; index and traceability matrix in [`docs/README.md`](docs/README.md)): [`docs/fisica.md`](docs/fisica.md) (equations and derivation), [`docs/auditoria.md`](docs/auditoria.md), [`docs/arquitectura.md`](docs/arquitectura.md), [`docs/datos.md`](docs/datos.md), [`docs/integracion.md`](docs/integracion.md), [`docs/referencias.md`](docs/referencias.md).
+Documentation (in Spanish; index and traceability matrix in [`docs/README.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/README.md)): [`docs/fisica.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/fisica.md) (equations and derivation), [`docs/auditoria.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/auditoria.md), [`docs/arquitectura.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/arquitectura.md), [`docs/datos.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/datos.md), [`docs/integracion.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/integracion.md), [`docs/referencias.md`](https://github.com/SebastianCarvalhoSalazar/AcousticBeamforming/blob/master/docs/referencias.md).
