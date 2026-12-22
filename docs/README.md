@@ -8,6 +8,7 @@
 | [`datos.md`](datos.md) | Procedencia de bancos, salidas de Octave y resultados |
 | [`integracion.md`](integracion.md) | Contrato `.npz` con AcousticSourceModeling (idéntico en ambos repositorios) |
 | [`referencias.md`](referencias.md) | Bibliografía con estado de verificación (idéntico en ambos repositorios) |
+| [`publicacion.md`](publicacion.md) | Publicación en PyPI con Trusted Publishing: configuración única y pasos de cada versión |
 
 ## Matriz de trazabilidad
 
