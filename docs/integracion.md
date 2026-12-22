@@ -21,7 +21,7 @@ AcousticBeamforming usa la ganancia g = U/U_nominal. Un filtro diseñado para fu
 
 - **Productor**: `acoustic_source_modeling.simulation.source_bank.generate_source_bank`. Desde una configuración: `simulation.bank_builder` (CLI). Los bancos publicados salen de `experiments/banco_fuentes.py` con `experiments/configs/banco_pc68.json` (AcousticSourceModeling).
 - **Consumidor**: `acoustic_beamforming.sources.load_source_bank`, que rechaza otras versiones y dimensiones incoherentes. La herramienta de diseño `acoustic_beamforming.design` lo usa.
-- **Archivos actuales**: `AcousticBeamforming/data/source_banks/pc68_sigma_bl_{020,050,100,306}.npz`. Cada uno tiene 120 arreglos de 16 PC68-4 y 16 tercios de octava de 125 Hz a 4 kHz, y se regeneran con el script anterior. `pc68_sigma_bl_306_fft4096.npz`, para filtros FIR, tiene las mismas unidades que `pc68_sigma_bl_306.npz` (misma semilla: las unidades sorteadas no dependen de las frecuencias) en los 481 bins de una FFT de 4096 puntos a 48 kHz entre 23,4 Hz y 5648 Hz, con U en complex64 (~7 MB).
+- **Archivos actuales**: `AcousticBeamforming/data/source_banks/pc68_sigma_bl_{020,050,100,306}.npz`. Cada uno tiene 120 arreglos de 16 PC68-4 y 16 tercios de octava de 125 Hz a 4 kHz, y se regeneran con el script anterior. `pc68_sigma_bl_306_fft4096.npz`, para filtros FIR, tiene las mismas unidades que `pc68_sigma_bl_306.npz` (misma semilla: las unidades sorteadas no dependen de las frecuencias) en los 481 bins de una FFT de 4096 puntos a 48 kHz entre 23,4 Hz y 5648 Hz, con U en complex64 (~7 MB). `pc68_sigma_bl_306_n64.npz`, para la matriz 8 × 8 de AcousticBeamforming, es el mismo escenario con la misma semilla y los mismos tercios de octava, pero con 64 unidades por arreglo (120 × 64; las 16 primeras unidades del arreglo 0 coinciden con las del banco de 16).
 
 ## Cadena de diseño de arreglos
 
@@ -54,5 +54,5 @@ python -m acoustic_beamforming.fir mi_fir.json -o salida_fir/
 - Pistón rígido.
 - Bobina LR2 sin variación entre unidades.
 - Aire a 20 °C.
-- σ de la tesis sin verificar, salvo σ_Bl, que se barre. La herramienta de diseño usa 30,6 % (decisión del autor sobre B2, 2026-12-10) y da el desempeño como intervalo sobre los bancos de 2, 5, 10 y 30,6 % (`evaluation_banks`; `auditoria.md` §2g).
-- Modelo lineal: la excursión que informa la herramienta de diseño solo es válida si es pequeña frente a Xmax, que el banco no contiene.
+- σ de la tesis sin verificar, salvo σ_Bl, que se barre. La herramienta de diseño usa 30,6 % (decisión del autor sobre B2, 2026-12-10) y da el desempeño como intervalo sobre los bancos de 2, 5, 10 y 30,6 % (`evaluation_banks`; AcousticBeamforming, `docs/auditoria.md` §2g).
+- Modelo lineal: la excursión que informa la herramienta de diseño solo es válida si es pequeña frente a Xmax, que el banco no contiene (el del PC68-4 es de 2,0 mm según la ficha técnica del fabricante; AcousticSourceModeling, `docs/datos.md`).

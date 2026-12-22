@@ -1,0 +1,10 @@
+# Mantiene al día las acciones de GitHub de los flujos de .github/workflows/.
+# Las dependencias de Python no se actualizan aquí: el paquete solo fija cotas inferiores y subirlas restringiría
+# la compatibilidad sin necesidad. Las vulnerabilidades las cubren las alertas y actualizaciones de seguridad de
+# Dependabot, que se activan en la configuración del repositorio.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

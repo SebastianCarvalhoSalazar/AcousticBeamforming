@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Mínimo privilegio para el GITHUB_TOKEN: las pruebas solo leen el código.
+permissions:
+  contents: read
+
 jobs:
   pytest:
     runs-on: ubuntu-latest
