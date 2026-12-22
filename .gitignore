@@ -5,3 +5,19 @@ build/
 dist/
 .venv/
 *.mat.tmp
+# Credenciales y claves: nunca se versionan
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+# Artefactos locales de pruebas, cuadernos y editores
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+.DS_Store
+.idea/
+.vscode/
+*.log
